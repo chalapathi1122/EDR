@@ -7,7 +7,13 @@ export const ESTATE_IMAGES: Record<string, string> = {
   lotus_courtyard: '/src/assets/images/plot_lotus_courtyard_1797728540943.jpg',
 };
 
-export type ProjectKey = 'emerald_enclave' | 'sovereign_ridge' | 'lotus_courtyard';
+export type ProjectKey =
+  | 'emerald_enclave'
+  | 'sovereign_ridge'
+  | 'lotus_courtyard'
+  | 'tirumala_meadows'
+  | 'golden_banyan'
+  | 'crestwood_greens';
 
 export interface BrochureProject {
   key: ProjectKey;
@@ -158,14 +164,14 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'tirumala_meadows',
-    map3DKey: 'emerald_enclave',
+    map3DKey: 'tirumala_meadows',
     statusTag: 'Tirupathi Launch',
     name: 'EDR Tirumala Meadows',
     location: 'Renigunta Airport Road, Tirupathi',
     corridor: 'Tirupathi International Airport · 12 mins',
     approval: 'TUDA & RERA Approved',
     totalAcres: '34 Acres',
-    totalPlots: '142 Plots',
+    totalPlots: '120 Plots',
     roadWidths: '40 ft & 60 ft Cement Roads',
     pricePerSqFtRange: '₹1,650 – ₹2,100 / sq.ft',
     priceRange: '₹2.5 L – ₹85 L',
@@ -193,7 +199,7 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'golden_banyan',
-    map3DKey: 'sovereign_ridge',
+    map3DKey: 'golden_banyan',
     statusTag: 'Highway Corridor',
     name: 'EDR Golden Banyan',
     location: 'Chandragiri Heritage Highway, Tirupathi',
@@ -228,14 +234,14 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
   },
   {
     id: 'crestwood_greens',
-    map3DKey: 'lotus_courtyard',
+    map3DKey: 'crestwood_greens',
     statusTag: 'Pre-Launch',
     name: 'EDR Crestwood Greens',
     location: 'Sri City – Naidupeta Belt, AP',
     corridor: 'NH-16 Industrial Corridor · 45 mins to Tirupathi',
     approval: 'RERA Registered Layout',
     totalAcres: '62 Acres',
-    totalPlots: '210 Mega Plots',
+    totalPlots: '144 Mega Plots',
     roadWidths: '60 ft & 80 ft Grand Roads',
     pricePerSqFtRange: '₹950 – ₹1,350 / sq.ft',
     priceRange: '₹1.5 L – ₹2.8 Cr',
@@ -284,21 +290,44 @@ export interface MasterplanPlot {
   corner: boolean;
 }
 
-const PROJECT_BLUEPRINT: Record<
-  ProjectKey,
-  {
-    prefix: string;
-    cityTag: string;
-    approval: string;
-    baseRate: number;
-    dims: [number, number][];
-  }
-> = {
+export interface BlueprintConfig {
+  prefix: string;
+  cityTag: string;
+  approval: string;
+  baseRate: number;
+  totalPlots: number;
+  colsPerBlock: 8 | 9 | 10;
+  rowsPerBlock: 3 | 4;
+  blockNames: ['Block A' | string, string, string, string];
+  highwayLabel: string;
+  roadSpineLabel: string;
+  gateLabel: string;
+  boulevardLabel: string;
+  centerpieceLabel: string;
+  centerpieceClass: string;
+  soldMod: number;
+  reservedMod: number;
+  dims: [number, number][];
+}
+
+export const PROJECT_BLUEPRINT: Record<ProjectKey, BlueprintConfig> = {
   emerald_enclave: {
     prefix: 'EE',
     cityTag: 'Shadnagar Highway Corridor',
     approval: 'DTCP & RERA',
     baseRate: 1150,
+    totalPlots: 108,
+    colsPerBlock: 9,
+    rowsPerBlock: 3,
+    blockNames: ['Sector A', 'Sector B', 'Sector C', 'Sector D'],
+    highwayLabel: 'NH-44 SHADNAGAR HIGHWAY',
+    roadSpineLabel: '40FT AVENUE',
+    gateLabel: 'GRAND STONE GATE →',
+    boulevardLabel: '← 60FT BOULEVARD',
+    centerpieceLabel: '2.5 ACRE LANDSCAPED PARK · PLAY LAWN & WATER TANK',
+    centerpieceClass: 'bg-[#0D6B57] border-[#72D6BE]/40 text-white',
+    soldMod: 7,
+    reservedMod: 6,
     dims: [
       [30, 30],
       [30, 40],
@@ -313,6 +342,18 @@ const PROJECT_BLUEPRINT: Record<
     cityTag: 'Mokila–Shankarpally Hills',
     approval: 'HMDA Final',
     baseRate: 2750,
+    totalPlots: 108,
+    colsPerBlock: 9,
+    rowsPerBlock: 3,
+    blockNames: ['Ridge A', 'Ridge B', 'Valley C', 'Valley D'],
+    highwayLabel: 'MOKILA–SHANKARPALLY 80FT ROAD',
+    roadSpineLabel: '50FT DRIVE',
+    gateLabel: 'RIDGE CONCIERGE →',
+    boulevardLabel: '← 80FT BOULEVARD',
+    centerpieceLabel: '18,000 SFT RIDGE CLUBHOUSE & TERRACE DECK',
+    centerpieceClass: 'bg-[#8B6821] border-[#F6D686]/50 text-white',
+    soldMod: 5,
+    reservedMod: 8,
     dims: [
       [40, 55],
       [45, 60],
@@ -327,6 +368,18 @@ const PROJECT_BLUEPRINT: Record<
     cityTag: 'ORR Exit 14, Tukkuguda',
     approval: 'HMDA & RERA',
     baseRate: 4100,
+    totalPlots: 108,
+    colsPerBlock: 9,
+    rowsPerBlock: 3,
+    blockNames: ['Court A', 'Court B', 'Estate C', 'Estate D'],
+    highwayLabel: 'ORR EXIT 14 · 100FT APPROACH',
+    roadSpineLabel: '60FT WALK',
+    gateLabel: 'COURTYARD ENTRY →',
+    boulevardLabel: '← 100FT GRAND WAY',
+    centerpieceLabel: 'CENTRAL LOTUS COURTYARD · WATER POOL & PERGOLA',
+    centerpieceClass: 'bg-[#0F766E] border-[#99F6E4]/45 text-white',
+    soldMod: 9,
+    reservedMod: 5,
     dims: [
       [50, 60],
       [60, 75],
@@ -336,25 +389,103 @@ const PROJECT_BLUEPRINT: Record<
       [90, 120],
     ],
   },
+  tirumala_meadows: {
+    prefix: 'TM',
+    cityTag: 'Renigunta Airport Road, Tirupathi',
+    approval: 'TUDA & RERA',
+    baseRate: 1700,
+    totalPlots: 120,
+    colsPerBlock: 10,
+    rowsPerBlock: 3,
+    blockNames: ['Padmavathi A', 'Govinda B', 'Srinivasa C', 'Balaji D'],
+    highwayLabel: 'TIRUPATHI AIRPORT 60FT CORRIDOR',
+    roadSpineLabel: '40FT CEMENT',
+    gateLabel: 'GOPURAM ARCH →',
+    boulevardLabel: '← 60FT MAIN ROAD',
+    centerpieceLabel: 'TEMPLE-VIEW AVENUE PARK · MEDITATION DECK & PLAY ARENA',
+    centerpieceClass: 'bg-[#9A5B13] border-[#FDE047]/45 text-white',
+    soldMod: 8,
+    reservedMod: 6,
+    dims: [
+      [30, 45],
+      [35, 45],
+      [40, 45],
+      [40, 50],
+      [45, 60],
+      [50, 60],
+    ],
+  },
+  golden_banyan: {
+    prefix: 'GB',
+    cityTag: 'Chandragiri Highway, Tirupathi',
+    approval: 'DTCP Final',
+    baseRate: 1450,
+    totalPlots: 96,
+    colsPerBlock: 8,
+    rowsPerBlock: 3,
+    blockNames: ['Grove A', 'Grove B', 'Foothill C', 'Foothill D'],
+    highwayLabel: 'NH-71 CHANDRAGIRI HERITAGE HIGHWAY',
+    roadSpineLabel: '40FT LANE',
+    gateLabel: 'HERITAGE GATE →',
+    boulevardLabel: '← 50FT BLACKTOP',
+    centerpieceLabel: 'BANYAN HERITAGE LAWN · WEEKEND CLUBHOUSE & LOUNGE',
+    centerpieceClass: 'bg-[#115E59] border-[#5EEAD4]/40 text-white',
+    soldMod: 6,
+    reservedMod: 9,
+    dims: [
+      [36, 45],
+      [40, 45],
+      [40, 54],
+      [45, 60],
+      [50, 60],
+      [60, 90],
+    ],
+  },
+  crestwood_greens: {
+    prefix: 'CG',
+    cityTag: 'Sri City – Naidupeta Belt, AP',
+    approval: 'RERA Registered',
+    baseRate: 1025,
+    totalPlots: 144,
+    colsPerBlock: 9,
+    rowsPerBlock: 4,
+    blockNames: ['East Zone A', 'West Zone B', 'North Zone C', 'South Zone D'],
+    highwayLabel: 'NH-16 SRI CITY 80FT INDUSTRIAL CORRIDOR',
+    roadSpineLabel: '60FT SPINE',
+    gateLabel: 'HIGHWAY PLAZA →',
+    boulevardLabel: '← 80FT GRAND WAY',
+    centerpieceLabel: 'CENTRAL GREEN SPINE · AMPHITHEATRE & CYCLE TRACK',
+    centerpieceClass: 'bg-[#1E4F46] border-[#6EE7B7]/40 text-white',
+    soldMod: 10,
+    reservedMod: 7,
+    dims: [
+      [30, 45],
+      [35, 50],
+      [40, 50],
+      [40, 60],
+      [50, 60],
+      [60, 75],
+    ],
+  },
 };
 
-function generate108Plots(projectKey: ProjectKey): MasterplanPlot[] {
+function generateProjectPlots(projectKey: ProjectKey): MasterplanPlot[] {
   const cfg = PROJECT_BLUEPRINT[projectKey];
   const plots: MasterplanPlot[] = [];
-  const blocks: ('Block A' | 'Block B' | 'Block C' | 'Block D')[] = [
+  const plotsPerBlock = cfg.colsPerBlock * cfg.rowsPerBlock;
+  const canonicalBlocks: ('Block A' | 'Block B' | 'Block C' | 'Block D')[] = [
     'Block A',
     'Block B',
     'Block C',
     'Block D',
   ];
 
-  // 4 blocks × 27 plots each = 108 numbered plots (3 rows of 9 plots per block)
-  for (let n = 1; n <= 108; n++) {
-    const blockIdx = Math.floor((n - 1) / 27);
-    const localIdx = (n - 1) % 27;
-    const rowInBlock = Math.floor(localIdx / 9); // 0, 1, 2
-    const colInBlock = localIdx % 9; // 0..8
-    const corner = colInBlock === 0 || colInBlock === 8;
+  for (let n = 1; n <= cfg.totalPlots; n++) {
+    const blockIdx = Math.floor((n - 1) / plotsPerBlock);
+    const localIdx = (n - 1) % plotsPerBlock;
+    const rowInBlock = Math.floor(localIdx / cfg.colsPerBlock);
+    const colInBlock = localIdx % cfg.colsPerBlock;
+    const corner = colInBlock === 0 || colInBlock === cfg.colsPerBlock - 1;
 
     let facing = 'East';
     let facingShort: MasterplanPlot['facingShort'] = 'E';
@@ -362,34 +493,34 @@ function generate108Plots(projectKey: ProjectKey): MasterplanPlot[] {
       if (colInBlock === 0) {
         facing = 'North-East Corner';
         facingShort = 'NE';
-      } else if (colInBlock === 8) {
+      } else if (colInBlock === cfg.colsPerBlock - 1) {
         facing = 'North-West Corner';
         facingShort = 'NW';
       } else {
         facing = colInBlock % 2 === 0 ? 'North' : 'East';
         facingShort = colInBlock % 2 === 0 ? 'N' : 'E';
       }
-    } else if (rowInBlock === 1) {
-      if (colInBlock === 0) {
-        facing = 'East Corner';
-        facingShort = 'E';
-      } else if (colInBlock === 8) {
-        facing = 'West Corner';
-        facingShort = 'W';
-      } else {
-        facing = colInBlock % 2 === 0 ? 'East' : 'West';
-        facingShort = colInBlock % 2 === 0 ? 'E' : 'W';
-      }
-    } else {
+    } else if (rowInBlock === cfg.rowsPerBlock - 1) {
       if (colInBlock === 0) {
         facing = 'South-East Corner';
         facingShort = 'SE';
-      } else if (colInBlock === 8) {
+      } else if (colInBlock === cfg.colsPerBlock - 1) {
         facing = 'South-West Corner';
         facingShort = 'SW';
       } else {
         facing = colInBlock % 2 === 0 ? 'South' : 'East';
         facingShort = colInBlock % 2 === 0 ? 'S' : 'E';
+      }
+    } else {
+      if (colInBlock === 0) {
+        facing = 'East Corner';
+        facingShort = 'E';
+      } else if (colInBlock === cfg.colsPerBlock - 1) {
+        facing = 'West Corner';
+        facingShort = 'W';
+      } else {
+        facing = (colInBlock + rowInBlock) % 2 === 0 ? 'East' : 'West';
+        facingShort = (colInBlock + rowInBlock) % 2 === 0 ? 'E' : 'W';
       }
     }
 
@@ -401,24 +532,23 @@ function generate108Plots(projectKey: ProjectKey): MasterplanPlot[] {
     const pricePerSqFt = cfg.baseRate + premium;
     let totalCost = Math.round((areaSqFt * pricePerSqFt) / 10000) * 10000;
 
-    // Make plot #1 in Lotus Courtyard the flagship ₹10 Cr parcel, and plot #1 in Emerald Enclave ₹1L starter demo
     if (projectKey === 'emerald_enclave' && n === 1) totalCost = 100000;
     if (projectKey === 'emerald_enclave' && n === 2) totalCost = 500000;
     if (projectKey === 'emerald_enclave' && n === 3) totalCost = 1000000;
     if (projectKey === 'lotus_courtyard' && n === 108) totalCost = 100000000;
 
-    // Deterministic availability mix (~74 available, ~17 reserved, ~17 sold)
     let status: MasterplanPlot['status'] = 'available';
-    if (n % 7 === 0) status = 'sold';
-    else if (n % 6 === 0) status = 'reserved';
+    if (n % cfg.soldMod === 0) status = 'sold';
+    else if (n % cfg.reservedMod === 0) status = 'reserved';
 
+    const displayBlock = cfg.blockNames[blockIdx] || canonicalBlocks[blockIdx];
     plots.push({
       id: `${cfg.prefix.toLowerCase()}-${n}`,
       projectKey,
       plotNumber: n,
       displayCode: String(n),
-      block: blocks[blockIdx],
-      location: `${blocks[blockIdx]} · Lane ${rowInBlock + 1}, ${cfg.cityTag}`,
+      block: canonicalBlocks[blockIdx],
+      location: `${displayBlock} · Lane ${rowInBlock + 1}, ${cfg.cityTag}`,
       roadWidth,
       widthFt,
       depthFt,
@@ -438,9 +568,12 @@ function generate108Plots(projectKey: ProjectKey): MasterplanPlot[] {
 }
 
 export const MASTERPLAN_PLOTS: Record<ProjectKey, MasterplanPlot[]> = {
-  emerald_enclave: generate108Plots('emerald_enclave'),
-  sovereign_ridge: generate108Plots('sovereign_ridge'),
-  lotus_courtyard: generate108Plots('lotus_courtyard'),
+  emerald_enclave: generateProjectPlots('emerald_enclave'),
+  sovereign_ridge: generateProjectPlots('sovereign_ridge'),
+  lotus_courtyard: generateProjectPlots('lotus_courtyard'),
+  tirumala_meadows: generateProjectPlots('tirumala_meadows'),
+  golden_banyan: generateProjectPlots('golden_banyan'),
+  crestwood_greens: generateProjectPlots('crestwood_greens'),
 };
 
 export const SAMPLE_PLOTS_SEED: Omit<Plot, 'id' | 'createdAt' | 'updatedAt'>[] = [

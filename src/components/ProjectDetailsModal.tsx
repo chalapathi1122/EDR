@@ -1,5 +1,10 @@
-import { ArrowRight, Check, MapPin, X } from 'lucide-react';
-import type { BrochureProject, ProjectKey, ShowcaseProject } from '../lib/catalog';
+import { ArrowRight, Check, Layers, MapPin, X } from 'lucide-react';
+import {
+  PROJECT_BLUEPRINT,
+  type BrochureProject,
+  type ProjectKey,
+  type ShowcaseProject,
+} from '../lib/catalog';
 
 interface ProjectDetailsModalProps {
   project: BrochureProject | ShowcaseProject;
@@ -14,6 +19,8 @@ export function ProjectDetailsModal({
   onExplore3D,
   onBookProject,
 }: ProjectDetailsModalProps) {
+  const projectKey: ProjectKey = 'map3DKey' in project ? project.map3DKey : project.key;
+  const blueprint = PROJECT_BLUEPRINT[projectKey];
   return (
     <div
       className="fixed inset-0 z-50 bg-[#0C1716]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
@@ -80,6 +87,33 @@ export function ProjectDetailsModal({
             <p className="text-sm text-[#495754] leading-relaxed">{project.fullSummary}</p>
           </div>
 
+          {/* Dedicated 3D Brochure Layout Blueprint Preview */}
+          <div className="rounded-2xl bg-[#0E1F1D] text-white p-5 sm:p-6 border border-[#C49A3F]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="space-y-1.5">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E8C675]">
+                <Layers className="w-3.5 h-3.5" />
+                Dedicated 3D Masterplan Brochure
+              </p>
+              <p className="text-sm font-semibold text-white">
+                {blueprint.totalPlots} Numbered Plots · 4 Zones ({blueprint.blockNames.join(', ')})
+              </p>
+              <p className="text-xs text-[#A7BDB7]">
+                {blueprint.highwayLabel} · Centerpiece: {blueprint.centerpieceLabel}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onExplore3D(projectKey);
+              }}
+              className="px-5 py-3 rounded-xl text-xs font-semibold edr-btn-gold edr-btn-shimmer whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              Launch 3D View ({blueprint.totalPlots})
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
           <div className="grid md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-7">
               <h3 className="font-display text-xl font-semibold text-[#111C1A] mb-4">
@@ -116,11 +150,12 @@ export function ProjectDetailsModal({
               type="button"
               onClick={() => {
                 onClose();
-                onExplore3D('map3DKey' in project ? project.map3DKey : project.key);
+                onExplore3D(projectKey);
               }}
-              className="px-5 py-2.5 rounded-xl text-sm font-medium border border-[#0D6B57] text-[#0D6B57] hover:bg-[#E9F4F1] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium border border-[#0D6B57] text-[#0D6B57] hover:bg-[#E9F4F1] transition-colors cursor-pointer"
             >
-              Open 3D Plot Brochure
+              <Layers className="w-4 h-4" />
+              Open {project.name.replace('EDR ', '')} 3D Brochure
             </button>
             <button
               type="button"

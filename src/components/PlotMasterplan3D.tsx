@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Compass,
+  FileText,
   MapPin,
   Maximize2,
   RotateCcw,
@@ -11,10 +12,12 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
-  LANDING_PROJECTS,
   MASTERPLAN_PLOTS,
+  PROJECT_BLUEPRINT,
+  SHOWCASE_PROJECTS,
   type MasterplanPlot,
   type ProjectKey,
+  type ShowcaseProject,
 } from '../lib/catalog';
 import { formatINR, formatINRCompact, getCashbackBreakdown } from '../lib/finance';
 
@@ -22,27 +25,42 @@ interface PlotMasterplan3DProps {
   selectedProjectKey: ProjectKey;
   onChangeProject: (key: ProjectKey) => void;
   onBookPlotAmount: (amount: number, plotLabel: string) => void;
+  onOpenProjectDetails?: (project: ShowcaseProject) => void;
   referralRate: number;
 }
 
 type FacingFilter = 'all' | 'East' | 'North' | 'West' | 'South' | 'Corner';
 type StatusFilter = 'all' | 'available' | 'reserved' | 'sold';
 
+const GRID_COLS_CLASS: Record<8 | 9 | 10, string> = {
+  8: 'grid-cols-8',
+  9: 'grid-cols-9',
+  10: 'grid-cols-10',
+};
+
 export function PlotMasterplan3D({
   selectedProjectKey,
   onChangeProject,
   onBookPlotAmount,
+  onOpenProjectDetails,
   referralRate,
 }: PlotMasterplan3DProps) {
   const allPlots = MASTERPLAN_PLOTS[selectedProjectKey];
+  const blueprint = PROJECT_BLUEPRINT[selectedProjectKey];
   const project =
-    LANDING_PROJECTS.find((p) => p.key === selectedProjectKey) || LANDING_PROJECTS[0];
+    SHOWCASE_PROJECTS.find((p) => p.map3DKey === selectedProjectKey) || SHOWCASE_PROJECTS[0];
 
   const [hoveredPlot, setHoveredPlot] = useState<MasterplanPlot | null>(null);
   const [lockedPlot, setLockedPlot] = useState<MasterplanPlot>(allPlots[0]);
   const [facingFilter, setFacingFilter] = useState<FacingFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchNum, setSearchNum] = useState('');
+
+  useEffect(() => {
+    setHoveredPlot(null);
+    setLockedPlot(MASTERPLAN_PLOTS[selectedProjectKey][0]);
+    setSearchNum('');
+  }, [selectedProjectKey]);
 
   // Smooth real-time 3D camera controls
   const [rotateX, setRotateX] = useState(46);
@@ -129,12 +147,12 @@ export function PlotMasterplan3D({
   const renderBlock = (title: string, plots: MasterplanPlot[]) => (
     <div className="bg-[#152825] border border-[#C49A3F]/25 rounded-xl p-2.5">
       <div className="flex items-center justify-between text-[9px] font-mono-num text-[#E8C675] mb-1.5 px-1">
-        <span>{title}</span>
-        <span className="opacity-75">
+        <span className="truncate pr-2">{title.toUpperCase()}</span>
+        <span className="opacity-75 shrink-0">
           #{plots[0].plotNumber}–#{plots[plots.length - 1].plotNumber}
         </span>
       </div>
-      <div className="grid grid-cols-9 gap-1">
+      <div className={`grid ${GRID_COLS_CLASS[blueprint.colsPerBlock]} gap-1`}>
         {plots.map((plot) => {
           const matched = matchesFilter(plot);
           const isActive = activePlot.id === plot.id;
@@ -167,31 +185,92 @@ export function PlotMasterplan3D({
   return (
     <section id="masterplan-3d" className="py-20 lg:py-24 bg-[#0E1F1D] text-white overflow-hidden">
       <div className="max-w-7xl mx-auto px-6">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
-          <div>
-            <p className="text-xs font-semibold tracking-wider text-[#E8C675] mb-2">
-              Real-Time 3D Brochure · {stats.total} Numbered Plots
-            </p>
-            <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white">
-              Explore plots #1 to #108 with live facing &amp; pricing
-            </h2>
+        <div className="flex flex-col gap-5 mb-6">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#E8C675] mb-2">
+                Bespoke 3D Brochure · {project.name} · {stats.total} Plots
+              </p>
+              <h2 className="font-display text-3xl lg:text-4xl font-bold tracking-tight text-white">
+                Explore plots #1 to #{stats.total} with live facing &amp; pricing
+              </h2>
+            </div>
+
+            {onOpenProjectDetails && (
+              <button
+                type="button"
+                onClick={() => onOpenProjectDetails(project)}
+                className="inline-flex items-center gap-2 self-start lg:self-auto px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#E8C675]" />
+                Full {project.name.replace('EDR ', '')} Details
+              </button>
+            )}
           </div>
 
-          <div className="flex flex-wrap gap-1 p-1.5 rounded-xl bg-white/[0.07] border border-white/12">
-            {LANDING_PROJECTS.map((proj) => (
-              <button
-                key={proj.key}
-                type="button"
-                onClick={() => handleProjectSwitch(proj.key)}
-                className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                  selectedProjectKey === proj.key
-                    ? 'bg-[#0D6B57] text-white shadow-sm'
-                    : 'text-[#C2D4D0] hover:text-white'
-                }`}
-              >
-                {proj.name.replace('EDR ', '')}
-              </button>
-            ))}
+          {/* All 6 Project-Specific Brochure Switcher Tabs */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl bg-white/[0.06] border border-white/12">
+            {SHOWCASE_PROJECTS.map((proj) => {
+              const bp = PROJECT_BLUEPRINT[proj.map3DKey];
+              const isSelected = selectedProjectKey === proj.map3DKey;
+              return (
+                <button
+                  key={proj.id}
+                  type="button"
+                  onClick={() => handleProjectSwitch(proj.map3DKey)}
+                  className={`px-3.5 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
+                    isSelected
+                      ? 'bg-[#0D6B57] text-white shadow-md ring-1 ring-[#6EE7B7]/35'
+                      : 'text-[#C2D4D0] hover:text-white hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <span>{proj.name.replace('EDR ', '')}</span>
+                  <span
+                    className={`font-mono-num text-[10px] px-1.5 py-0.5 rounded-md ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-white/10 text-[#E8C675]'
+                    }`}
+                  >
+                    {bp.totalPlots}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Active Project Brochure Context Bar */}
+        <div className="mb-4 rounded-2xl bg-[#112422] border border-white/12 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <img
+              src={project.image}
+              alt={project.name}
+              referrerPolicy="no-referrer"
+              className="w-14 h-11 rounded-lg object-cover border border-white/15 shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white truncate">{project.name}</p>
+              <p className="text-xs text-[#9DB6B0] truncate">
+                {project.location} · {project.approval}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-5 text-xs">
+            <div>
+              <p className="text-[10px] text-[#8FA8A2]">Layout Grid</p>
+              <p className="font-mono-num font-semibold text-white">
+                4 Zones · {blueprint.colsPerBlock}×{blueprint.rowsPerBlock} Plots/Zone
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-[#8FA8A2]">Guide Rate</p>
+              <p className="font-mono-num font-semibold text-[#F0D284]">
+                {project.pricePerSqFtRange}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-[#8FA8A2]">Extent</p>
+              <p className="font-semibold text-white">{project.totalAcres}</p>
+            </div>
           </div>
         </div>
 
@@ -204,7 +283,7 @@ export function PlotMasterplan3D({
                 type="text"
                 value={searchNum}
                 onChange={(e) => handleSearch(e.target.value)}
-                placeholder="Find Plot # (1–108)"
+                placeholder={`Find Plot # (1–${stats.total})`}
                 className="pl-8 pr-3 py-1.5 w-44 text-xs font-mono-num rounded-lg bg-[#0A1615] border border-white/15 text-white placeholder:text-[#7F9A94] focus:border-[#DFB457] focus:outline-none"
               />
             </div>
@@ -348,49 +427,47 @@ export function PlotMasterplan3D({
                 }}
               >
                 {/* Top Highway Strip */}
-                <div className="flex items-center justify-between text-[9px] font-mono-num text-[#E8C675] rounded-lg bg-[#0A1615] px-3 py-1.5 border border-[#C49A3F]/25 mb-3">
-                  <span>N ↑ · {project.roadWidths.toUpperCase()}</span>
-                  <span>MAIN APPROACH HIGHWAY · {project.approval}</span>
-                  <span>{stats.total} PLOTS</span>
+                <div className="flex items-center justify-between text-[9px] font-mono-num text-[#E8C675] rounded-lg bg-[#0A1615] px-3 py-1.5 border border-[#C49A3F]/25 mb-3 gap-2">
+                  <span>N ↑ · {blueprint.highwayLabel}</span>
+                  <span className="truncate">{blueprint.approval.toUpperCase()}</span>
+                  <span className="shrink-0">{stats.total} PLOTS</span>
                 </div>
 
                 {/* Upper Sector: Block A + Vertical Spine + Block B */}
                 <div className="grid grid-cols-[1fr_28px_1fr] gap-2 items-stretch">
-                  {renderBlock('BLOCK A', blockA)}
+                  {renderBlock(blueprint.blockNames[0], blockA)}
                   <div className="rounded-lg bg-[#0A1615] border-x border-dashed border-[#C49A3F]/35 flex items-center justify-center">
                     <span className="text-[7px] font-mono-num tracking-widest text-[#9DB0AB] [writing-mode:vertical-rl] rotate-180">
-                      40FT AVENUE
+                      {blueprint.roadSpineLabel}
                     </span>
                   </div>
-                  {renderBlock('BLOCK B', blockB)}
+                  {renderBlock(blueprint.blockNames[1], blockB)}
                 </div>
 
-                {/* Grand Central Boulevard + Park / Clubhouse / Tank */}
+                {/* Grand Central Boulevard + Project-Specific Amenity Centerpiece */}
                 <div className="my-2.5 grid grid-cols-[1fr_2.2fr_1fr] gap-2 items-center rounded-lg bg-[#0A1615] border-y border-dashed border-[#C49A3F]/45 px-3 py-2.5">
-                  <div className="text-[9px] font-mono-num text-[#E8C675]">
-                    GRAND GATE ARCH →
+                  <div className="text-[9px] font-mono-num text-[#E8C675] truncate">
+                    {blueprint.gateLabel}
                   </div>
-                  <div className="text-center py-1.5 px-3 rounded-lg bg-[#0D6B57] text-[9px] font-semibold tracking-wider text-white border border-[#72D6BE]/35">
-                    {selectedProjectKey === 'lotus_courtyard'
-                      ? 'CENTRAL LOTUS COURTYARD · WATER POOL & PERGOLA'
-                      : selectedProjectKey === 'sovereign_ridge'
-                      ? '18,000 SFT RIDGE CLUBHOUSE & TERRACE DECK'
-                      : '2.5 ACRE LANDSCAPED PARK · PLAY LAWN & WATER TANK'}
+                  <div
+                    className={`text-center py-1.5 px-3 rounded-lg text-[9px] font-semibold tracking-wider border ${blueprint.centerpieceClass}`}
+                  >
+                    {blueprint.centerpieceLabel}
                   </div>
-                  <div className="text-right text-[9px] font-mono-num text-[#9DB0AB]">
-                    ← 60FT BOULEVARD
+                  <div className="text-right text-[9px] font-mono-num text-[#9DB0AB] truncate">
+                    {blueprint.boulevardLabel}
                   </div>
                 </div>
 
                 {/* Lower Sector: Block C + Vertical Spine + Block D */}
                 <div className="grid grid-cols-[1fr_28px_1fr] gap-2 items-stretch">
-                  {renderBlock('BLOCK C', blockC)}
+                  {renderBlock(blueprint.blockNames[2], blockC)}
                   <div className="rounded-lg bg-[#0A1615] border-x border-dashed border-[#C49A3F]/35 flex items-center justify-center">
                     <span className="text-[7px] font-mono-num tracking-widest text-[#9DB0AB] [writing-mode:vertical-rl] rotate-180">
-                      40FT AVENUE
+                      {blueprint.roadSpineLabel}
                     </span>
                   </div>
-                  {renderBlock('BLOCK D', blockD)}
+                  {renderBlock(blueprint.blockNames[3], blockD)}
                 </div>
               </div>
             </div>

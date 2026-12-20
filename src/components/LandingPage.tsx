@@ -4,12 +4,16 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Compass,
+  Layers,
   MapPin,
   Menu,
   MessageCircle,
   Pause,
   Phone,
   Play,
+  ShieldCheck,
+  Sparkles,
   X,
 } from 'lucide-react';
 import {
@@ -25,6 +29,7 @@ import { EdrLogo } from './EdrLogo';
 import { PlotMasterplan3D } from './PlotMasterplan3D';
 import { ProjectDetailsModal } from './ProjectDetailsModal';
 import { ReturnCalculator } from './ReturnCalculator';
+import { Tilt3DCard } from './Tilt3DCard';
 
 interface LandingPageProps {
   settings: ProgramSettings;
@@ -60,9 +65,55 @@ export function LandingPage({
   const [inqSuccess, setInqSuccess] = useState(false);
   const [inqError, setInqError] = useState<string | null>(null);
 
+  // Header scroll polish & hero 3D parallax state
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSection, setActiveSection] = useState<string>('developments');
+  const [heroParallax, setHeroParallax] = useState({ x: 0, y: 0 });
+
   useEffect(() => {
     void fetchPlots().then((items) => setLivePlots(items.slice(0, 6)));
   }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      setIsScrolled(y > 24);
+      const docHeight = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setScrollProgress(Math.min(100, Math.max(0, (y / docHeight) * 100)));
+
+      const ids = ['developments', 'masterplan-3d', 'calculator', 'referral', 'contact'];
+      let current = 'developments';
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 180) current = id;
+        }
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    setHeroParallax({ x, y });
+  };
 
   useEffect(() => {
     const el = carouselRef.current;
@@ -148,67 +199,137 @@ export function LandingPage({
 
   return (
     <div className="min-h-screen bg-[#F4F6F5] text-[#0F1D1B]">
-      {/* Clean 3-Zone Top Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E2E8E5]">
-        <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-8">
-          <a href="#top" className="whitespace-nowrap shrink-0" aria-label="EDR Groups Home">
-            <EdrLogo variant="light" compact />
+      {/* Slim Executive Utility Strip */}
+      <div className="bg-[#0B1917] text-[#C8DBD7] border-b border-white/10 text-[11px] hidden sm:block">
+        <div className="max-w-7xl mx-auto px-6 h-9 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-[#E8C675] font-medium whitespace-nowrap">
+              <MapPin className="w-3 h-3 shrink-0" />
+              Tirupathi, Andhra Pradesh
+            </span>
+            <span className="text-white/20" aria-hidden="true">|</span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+              DTCP · HMDA · RERA Approved Plotted Developments
+            </span>
+          </div>
+          <div className="flex items-center gap-4 shrink-0">
+            <a
+              href="tel:+919160232405"
+              className="inline-flex items-center gap-1.5 font-mono-num text-white hover:text-[#E8C675] transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-3 h-3 text-[#E8C675]" />
+              +91 91602 32405
+            </a>
+            <span className="text-white/20" aria-hidden="true">|</span>
+            <a
+              href="https://wa.me/919160232405"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[#6EE7B7] hover:text-white transition-colors whitespace-nowrap font-medium"
+            >
+              <MessageCircle className="w-3 h-3" />
+              WhatsApp Desk
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Executive Sticky Glass Navigation Header */}
+      <header
+        className={`sticky top-0 z-40 transition-all duration-300 ${
+          isScrolled
+            ? 'bg-white/95 backdrop-blur-xl shadow-[0_14px_34px_-22px_rgba(11,25,23,0.35)] border-b border-[#DCE5E1]'
+            : 'bg-white/90 backdrop-blur-md border-b border-[#E2E8E5]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-6 h-[74px] flex items-center justify-between gap-6">
+          <a
+            href="#top"
+            className="whitespace-nowrap shrink-0 transition-transform duration-200 hover:scale-[1.02]"
+            aria-label="EDR Groups Home"
+          >
+            <EdrLogo variant="light" />
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#51615D]">
-            <a href="#developments" className="hover:text-[#0F1D1B] transition-colors whitespace-nowrap shrink-0">
-              Projects
-            </a>
-            <a href="#masterplan-3d" className="hover:text-[#0F1D1B] transition-colors whitespace-nowrap shrink-0">
-              3D Brochure
-            </a>
-            <a href="#calculator" className="hover:text-[#0F1D1B] transition-colors whitespace-nowrap shrink-0">
-              Cashback Table
-            </a>
-            <a href="#referral" className="hover:text-[#0F1D1B] transition-colors whitespace-nowrap shrink-0">
-              2% Referral
-            </a>
-            <a href="#contact" className="hover:text-[#0F1D1B] transition-colors whitespace-nowrap shrink-0">
-              Contact
-            </a>
+          <nav className="hidden lg:flex items-center gap-7 text-[13.5px] font-medium text-[#4A5A56]" aria-label="Primary navigation">
+            {[
+              { id: 'developments', label: 'Projects' },
+              { id: 'masterplan-3d', label: '3D Brochure' },
+              { id: 'calculator', label: 'Cashback Table' },
+              { id: 'referral', label: '2% Referral' },
+              { id: 'contact', label: 'Contact' },
+            ].map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                data-active={activeSection === item.id}
+                className={`edr-nav-link whitespace-nowrap shrink-0 transition-colors ${
+                  activeSection === item.id
+                    ? 'text-[#0B1917] font-semibold'
+                    : 'hover:text-[#0B1917]'
+                }`}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <a
+              href="#contact"
+              className="hidden md:inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl border border-[#DCE5E1] text-[#0F1D1B] hover:border-[#0D6B57] hover:bg-[#E9F4F1]/70 transition-colors whitespace-nowrap shrink-0"
+            >
+              Site Visit
+            </a>
             <button
               type="button"
               onClick={() => (profile ? onOpenDashboard() : onOpenAuth('login'))}
-              className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-xl edr-btn-primary whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-xl edr-btn-primary edr-btn-shimmer whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {profile ? 'Open Console' : 'Sign In'}
+              {profile ? 'Open Console' : 'Client Portal'}
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               aria-label="Toggle menu"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="md:hidden p-2 rounded-xl text-[#0F1D1B] hover:bg-[#F4F6F5] cursor-pointer"
+              className="lg:hidden p-2.5 rounded-xl border border-[#E2E8E5] text-[#0F1D1B] hover:bg-[#F4F6F5] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
+        {/* Hairline scroll progress indicator */}
+        <div className="h-[2px] w-full bg-transparent overflow-hidden" aria-hidden="true">
+          <div
+            className="h-full bg-gradient-to-r from-[#0D6B57] via-[#14B88A] to-[#DFB457] transition-[width] duration-150 ease-out"
+            style={{ width: `${scrollProgress}%` }}
+          />
+        </div>
+
         {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-t border-[#E2E8E5] px-6 py-4 space-y-2">
-            <a href="#developments" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium rounded-lg px-2 hover:bg-[#F4F6F5]">
+          <div className="lg:hidden bg-white border-t border-[#E2E8E5] px-6 py-4 space-y-1.5 shadow-xl">
+            <a href="#developments" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
               Projects
             </a>
-            <a href="#masterplan-3d" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium rounded-lg px-2 hover:bg-[#F4F6F5]">
+            <a href="#masterplan-3d" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
               3D Brochure
             </a>
-            <a href="#calculator" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium rounded-lg px-2 hover:bg-[#F4F6F5]">
+            <a href="#calculator" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
               Cashback Table
             </a>
-            <a href="#referral" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium rounded-lg px-2 hover:bg-[#F4F6F5]">
+            <a href="#referral" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
               2% Referral
             </a>
-            <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm font-medium rounded-lg px-2 hover:bg-[#F4F6F5]">
-              Contact
+            <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
+              Contact &amp; Site Visit
             </a>
+            <div className="pt-2 border-t border-[#E2E8E5] flex items-center justify-between text-xs text-[#51615D] px-3 py-2">
+              <a href="tel:+919160232405" className="font-mono-num font-semibold text-[#0D6B57]">+91 91602 32405</a>
+              <span>Tirupathi, AP</span>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -216,35 +337,50 @@ export function LandingPage({
                 if (profile) onOpenDashboard();
                 else onOpenAuth('login');
               }}
-              className="w-full mt-2 py-3 text-sm font-semibold rounded-xl edr-btn-primary"
+              className="w-full mt-1 py-3 text-sm font-semibold rounded-xl edr-btn-primary edr-btn-shimmer"
             >
-              {profile ? 'Open Console' : 'Sign In / Join'}
+              {profile ? 'Open Console' : 'Client Portal / Sign In'}
             </button>
           </div>
         )}
       </header>
 
-      {/* Architectural Hero Section */}
-      <section id="top" className="relative edr-hero-dark text-white overflow-hidden">
+      {/* Architectural 3D Parallax Hero Section */}
+      <section
+        id="top"
+        onMouseMove={handleHeroMouseMove}
+        onMouseLeave={() => setHeroParallax({ x: 0, y: 0 })}
+        className="relative edr-hero-dark text-white overflow-hidden"
+      >
         <div className="absolute inset-0 overflow-hidden">
-          <img
-            src={ESTATE_IMAGES.hero}
-            alt="EDR Groups aerial master-planned gated plotted community at golden hour"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center opacity-40 edr-kenburns"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0A1615]/95 via-[#0E1F1D]/80 to-[#0E1F1D]/50" />
-          <div className="absolute -top-32 right-0 w-[34rem] h-[34rem] rounded-full bg-[#C49A3F]/10 blur-3xl pointer-events-none" />
+          <div
+            className="absolute inset-[-3%] transition-transform duration-300 ease-out will-change-transform"
+            style={{
+              transform: `translate3d(${heroParallax.x * -14}px, ${heroParallax.y * -10}px, 0) scale(1.04)`,
+            }}
+          >
+            <img
+              src={ESTATE_IMAGES.hero}
+              alt="EDR Groups aerial master-planned gated plotted community at golden hour"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center opacity-42 edr-kenburns"
+            />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071211]/95 via-[#0E1F1D]/80 to-[#0B1917]/50" />
+          <div className="absolute inset-0 edr-grid-overlay opacity-45 pointer-events-none" />
+          <div className="absolute -top-28 right-6 w-[34rem] h-[34rem] rounded-full bg-[#C49A3F]/18 blur-3xl edr-aurora pointer-events-none" />
+          <div className="absolute bottom-[-8rem] left-[-6rem] w-[28rem] h-[28rem] rounded-full bg-[#14B88A]/18 blur-3xl edr-aurora pointer-events-none" />
         </div>
 
         <div className="relative max-w-7xl mx-auto px-6 py-20 lg:py-28 grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7">
-            <p className="text-xs sm:text-sm font-semibold tracking-[0.18em] uppercase text-[#E8C675] mb-4">
+            <p className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-[0.16em] uppercase text-[#E8C675] mb-5">
+              <Sparkles className="w-4 h-4 text-[#DFB457]" />
               Welcome to EDR Groups · Tirupathi
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.85rem] font-semibold leading-[1.08] tracking-tight text-white mb-6">
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[4rem] font-bold leading-[1.06] tracking-tight text-white mb-6">
               Landmark plotted developments, paired with our{' '}
-              <span className="edr-gold-text">100% return offer.</span>
+              <span className="edr-gold-text-live">100% return offer.</span>
             </h1>
             <p className="text-base text-[#D3E0DD] leading-relaxed max-w-2xl mb-9">
               Clear-title DTCP, HMDA &amp; RERA approved communities built for long-term value. For a limited
@@ -259,15 +395,16 @@ export function LandingPage({
             <div className="flex flex-wrap items-center gap-3.5">
               <a
                 href="#calculator"
-                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold edr-btn-shimmer whitespace-nowrap shrink-0"
               >
                 Explore 100% Offer Table
                 <ArrowRight className="w-4 h-4" />
               </a>
               <a
                 href="#masterplan-3d"
-                className="inline-flex items-center px-6 py-3.5 text-sm font-semibold rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold rounded-xl bg-white/10 hover:bg-white/18 border border-white/25 backdrop-blur-sm text-white transition-all whitespace-nowrap shrink-0"
               >
+                <Layers className="w-4 h-4 text-[#E8C675]" />
                 Open 3D Plot Brochure
               </a>
               <a
@@ -280,80 +417,100 @@ export function LandingPage({
             </div>
           </div>
 
-          {/* Right Executive Snapshot Panel */}
-          <div className="lg:col-span-5">
-            <div className="rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/15 p-7 sm:p-8 space-y-6 shadow-2xl">
-              <div className="flex items-start justify-between gap-4 border-b border-white/12 pb-5">
-                <div>
-                  <p className="text-xs text-[#E8C675] font-medium">Active Seasonal Offer</p>
-                  <p className="font-display text-2xl font-semibold text-white mt-1">
-                    100% Monthly Return
-                  </p>
-                </div>
-                <span className="font-mono-num text-xs font-semibold text-[#0E1F1D] bg-[#DFB457] px-3 py-1 rounded-lg">
-                  1 + 24 Mo
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-xl bg-white/[0.05] border border-white/10 p-4">
-                  <p className="text-[11px] text-[#B8CCC7]">Cooling Period</p>
-                  <p className="font-mono-num text-xl font-semibold text-white mt-1">
-                    {settings.coolingMonths} Month
-                  </p>
-                  <p className="text-[11px] text-[#94B0A9] mt-0.5">Registration &amp; setup</p>
-                </div>
-                <div className="rounded-xl bg-white/[0.05] border border-white/10 p-4">
-                  <p className="text-[11px] text-[#B8CCC7]">Referral Bonus</p>
-                  <p className="font-mono-num text-xl font-semibold text-[#F0D284] mt-1">
-                    {settings.referralL1Rate}% Flat
-                  </p>
-                  <p className="text-[11px] text-[#94B0A9] mt-0.5">Open to everyone</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-[#CFE0DC] pt-1">
-                <span>Eligible purchase plans</span>
-                <span className="font-mono-num font-semibold text-white">₹10,000 – ₹10 Crore</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
-                className="w-full py-3 rounded-xl text-sm font-semibold edr-btn-primary cursor-pointer"
-              >
-                {profile ? 'Enter Your Portal' : 'Create Free Account & Get Referral Link'}
-              </button>
+          {/* Right 3D Interactive Executive Snapshot Card */}
+          <div className="lg:col-span-5 relative">
+            {/* Subtle floating 3D depth glass badges */}
+            <div className="hidden xl:flex items-center gap-2 absolute -top-6 -left-8 z-20 rounded-xl bg-[#0D6B57]/90 border border-[#6EE7B7]/35 px-3.5 py-2 text-[11px] font-semibold text-white shadow-2xl backdrop-blur-md edr-float-slow">
+              <Compass className="w-3.5 h-3.5 text-[#FDE047]" />
+              108 Plots · Live 3D View
             </div>
+            <div className="hidden xl:flex items-center gap-2 absolute -bottom-5 -right-5 z-20 rounded-xl bg-[#0B1917]/90 border border-[#DFB457]/45 px-3.5 py-2 text-[11px] font-semibold text-[#F0D284] shadow-2xl backdrop-blur-md edr-float-delayed">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#34D399]" />
+              Clear-Title Verified
+            </div>
+
+            <Tilt3DCard maxTilt={8} glare="gold" className="rounded-3xl">
+              <div className="edr-glass-3d rounded-3xl p-7 sm:p-8 space-y-6">
+                <div className="flex items-start justify-between gap-4 border-b border-white/15 pb-5">
+                  <div>
+                    <p className="text-xs text-[#E8C675] font-medium">Active Seasonal Offer</p>
+                    <p className="font-display text-2xl font-bold text-white mt-1">
+                      100% Monthly Return
+                    </p>
+                  </div>
+                  <span className="font-mono-num text-xs font-bold text-[#0E1F1D] bg-gradient-to-br from-[#F3D48B] to-[#C49A3F] px-3 py-1.5 rounded-lg shadow-md">
+                    1 + 24 Mo
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/12 p-4 shadow-inner">
+                    <p className="text-[11px] text-[#B8CCC7]">Cooling Period</p>
+                    <p className="font-mono-num text-xl font-bold text-white mt-1">
+                      {settings.coolingMonths} Month
+                    </p>
+                    <p className="text-[11px] text-[#94B0A9] mt-0.5">Registration &amp; setup</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/[0.06] border border-white/12 p-4 shadow-inner">
+                    <p className="text-[11px] text-[#B8CCC7]">Referral Bonus</p>
+                    <p className="font-mono-num text-xl font-bold text-[#F0D284] mt-1">
+                      {settings.referralL1Rate}% Flat
+                    </p>
+                    <p className="text-[11px] text-[#94B0A9] mt-0.5">Open to everyone</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-[#CFE0DC] pt-1">
+                  <span>Eligible purchase plans</span>
+                  <span className="font-mono-num font-bold text-white">₹10,000 – ₹10 Crore</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
+                  className="w-full py-3.5 rounded-xl text-sm font-semibold edr-btn-primary edr-btn-shimmer cursor-pointer"
+                >
+                  {profile ? 'Enter Your Portal' : 'Create Free Account & Get Referral Link'}
+                </button>
+              </div>
+            </Tilt3DCard>
           </div>
         </div>
       </section>
 
-      {/* Rounded Floating 4-Card Key Highlights Strip */}
+      {/* 3D Floating 4-Card Key Highlights Strip */}
       <section className="max-w-7xl mx-auto px-6 -mt-12 relative z-10 pb-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="edr-surface edr-surface-hover rounded-2xl p-6">
-            <p className="text-xs font-medium text-[#51615D]">Return Structure</p>
-            <p className="font-mono-num text-3xl font-bold text-[#0D6B57] mt-2">100%</p>
-            <p className="text-xs text-[#51615D] mt-1.5">Limited-time seasonal offer; future plans may vary</p>
-          </div>
-          <div className="edr-surface edr-surface-hover rounded-2xl p-6">
-            <p className="text-xs font-medium text-[#51615D]">Payout Schedule</p>
-            <p className="font-mono-num text-3xl font-bold text-[#0F1D1B] mt-2">1 + 24</p>
-            <p className="text-xs text-[#51615D] mt-1.5">1 cooling month followed by 24 monthly payouts</p>
-          </div>
-          <div className="edr-surface edr-surface-hover rounded-2xl p-6">
-            <p className="text-xs font-medium text-[#51615D]">Referral Reward</p>
-            <p className="font-mono-num text-3xl font-bold text-[#A67C23] mt-2">
-              {settings.referralL1Rate}% Bonus
-            </p>
-            <p className="text-xs text-[#51615D] mt-1.5">Anyone can share &amp; earn on approved purchases</p>
-          </div>
-          <div className="edr-surface edr-surface-hover rounded-2xl p-6">
-            <p className="text-xs font-medium text-[#51615D]">Eligible Plans</p>
-            <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">₹10K – ₹10Cr</p>
-            <p className="text-xs text-[#51615D] mt-1.5">Settled accurately to the exact paisa</p>
-          </div>
+          <Tilt3DCard maxTilt={6} className="rounded-2xl">
+            <div className="edr-bevel-card rounded-2xl p-6 h-full">
+              <p className="text-xs font-medium text-[#51615D]">Return Structure</p>
+              <p className="font-mono-num text-3xl font-bold text-[#0D6B57] mt-2">100%</p>
+              <p className="text-xs text-[#51615D] mt-1.5">Limited-time seasonal offer; future plans may vary</p>
+            </div>
+          </Tilt3DCard>
+          <Tilt3DCard maxTilt={6} className="rounded-2xl">
+            <div className="edr-bevel-card rounded-2xl p-6 h-full">
+              <p className="text-xs font-medium text-[#51615D]">Payout Schedule</p>
+              <p className="font-mono-num text-3xl font-bold text-[#0F1D1B] mt-2">1 + 24</p>
+              <p className="text-xs text-[#51615D] mt-1.5">1 cooling month followed by 24 monthly payouts</p>
+            </div>
+          </Tilt3DCard>
+          <Tilt3DCard maxTilt={6} className="rounded-2xl">
+            <div className="edr-bevel-card rounded-2xl p-6 h-full">
+              <p className="text-xs font-medium text-[#51615D]">Referral Reward</p>
+              <p className="font-mono-num text-3xl font-bold text-[#A67C23] mt-2">
+                {settings.referralL1Rate}% Bonus
+              </p>
+              <p className="text-xs text-[#51615D] mt-1.5">Anyone can share &amp; earn on approved purchases</p>
+            </div>
+          </Tilt3DCard>
+          <Tilt3DCard maxTilt={6} className="rounded-2xl">
+            <div className="edr-bevel-card rounded-2xl p-6 h-full">
+              <p className="text-xs font-medium text-[#51615D]">Eligible Plans</p>
+              <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">₹10K – ₹10Cr</p>
+              <p className="text-xs text-[#51615D] mt-1.5">Settled accurately to the exact paisa</p>
+            </div>
+          </Tilt3DCard>
         </div>
       </section>
 
@@ -415,7 +572,7 @@ export function LandingPage({
           {[...SHOWCASE_PROJECTS, ...SHOWCASE_PROJECTS].map((proj, idx) => (
             <article
               key={`${proj.id}-${idx}`}
-              className="group relative shrink-0 w-[86vw] sm:w-[460px] lg:w-[540px] h-[430px] sm:h-[470px] rounded-3xl overflow-hidden bg-[#0E1F1D] shadow-[0_22px_50px_-24px_rgba(14,31,29,0.5)] border border-[#E2E8E5]/20"
+              className="group edr-carousel-card-3d relative shrink-0 w-[86vw] sm:w-[460px] lg:w-[540px] h-[430px] sm:h-[470px] rounded-3xl overflow-hidden bg-[#0E1F1D] shadow-[0_22px_50px_-24px_rgba(14,31,29,0.5)] border border-white/15"
             >
               <img
                 src={proj.image}
@@ -544,6 +701,7 @@ export function LandingPage({
       <PlotMasterplan3D
         selectedProjectKey={selected3DProject}
         onChangeProject={setSelected3DProject}
+        onOpenProjectDetails={(proj) => setActiveDetailsProject(proj)}
         referralRate={settings.referralL1Rate}
         onBookPlotAmount={(amt) => {
           if (profile) onOpenDashboard();
@@ -563,15 +721,17 @@ export function LandingPage({
       {/* Highlighted 2% Referral Bonus Section (Agent Commission Intentionally Hidden Publicly) */}
       <section id="referral" className="py-20 lg:py-24 bg-[#F4F6F5]">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="relative overflow-hidden rounded-3xl edr-hero-dark text-white p-8 sm:p-12 lg:p-14 grid lg:grid-cols-12 gap-10 items-center mb-12 shadow-[0_24px_50px_-24px_rgba(14,31,29,0.55)]">
-            <div className="absolute -top-24 right-8 w-80 h-80 rounded-full bg-[#C49A3F]/15 blur-3xl pointer-events-none" />
+          <div className="relative overflow-hidden rounded-3xl edr-hero-dark text-white p-8 sm:p-12 lg:p-14 grid lg:grid-cols-12 gap-10 items-center mb-12 shadow-[0_28px_60px_-24px_rgba(14,31,29,0.6)] border border-white/10">
+            <div className="absolute inset-0 edr-grid-overlay opacity-35 pointer-events-none" />
+            <div className="absolute -top-24 right-8 w-80 h-80 rounded-full bg-[#C49A3F]/20 blur-3xl edr-aurora pointer-events-none" />
+            <div className="absolute -bottom-24 left-12 w-72 h-72 rounded-full bg-[#14B88A]/18 blur-3xl edr-aurora pointer-events-none" />
             <div className="relative lg:col-span-8">
               <p className="text-xs font-semibold tracking-[0.14em] uppercase text-[#E8C675] mb-3">
                 Referral Cashback · Open to Everyone
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.9rem] font-semibold tracking-tight text-white mb-4">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.95rem] font-bold tracking-tight text-white mb-4">
                 Share EDR Groups. Earn{' '}
-                <span className="edr-gold-text">{settings.referralL1Rate}%</span> on every qualifying purchase.
+                <span className="edr-gold-text-live">{settings.referralL1Rate}%</span> on every qualifying purchase.
               </h2>
               <p className="text-sm sm:text-base text-[#D3E0DD] leading-relaxed max-w-2xl">
                 Anyone can refer—friends, family, or existing buyers. Create a free account to unlock your
@@ -580,57 +740,67 @@ export function LandingPage({
                 your bank account or UPI when a referred purchase is approved.
               </p>
             </div>
-            <div className="relative lg:col-span-4 rounded-2xl bg-white/[0.07] border border-white/15 p-6 space-y-4">
-              <div>
-                <p className="font-mono-num text-5xl font-bold text-[#F0D284]">
-                  {settings.referralL1Rate}%
-                </p>
-                <p className="text-xs text-[#D3E0DD] mt-1">Direct reward · Example: ₹20,000 on ₹10 L</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold cursor-pointer"
-              >
-                {profile ? 'Open My Referral Link' : 'Get Free Referral Link'}
-                <ArrowRight className="w-4 h-4" />
-              </button>
+            <div className="relative lg:col-span-4">
+              <Tilt3DCard maxTilt={8} glare="gold" className="rounded-2xl">
+                <div className="edr-glass-3d rounded-2xl p-6 space-y-4">
+                  <div>
+                    <p className="font-mono-num text-5xl font-bold text-[#F0D284]">
+                      {settings.referralL1Rate}%
+                    </p>
+                    <p className="text-xs text-[#D3E0DD] mt-1">Direct reward · Example: ₹20,000 on ₹10 L</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold edr-btn-shimmer cursor-pointer"
+                  >
+                    {profile ? 'Open My Referral Link' : 'Get Free Referral Link'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </Tilt3DCard>
             </div>
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
-            <div className="edr-surface edr-surface-hover rounded-2xl p-7">
-              <p className="font-mono-num text-xs font-semibold text-[#A67C23] mb-3">01</p>
-              <h3 className="font-display text-xl font-semibold text-[#0F1D1B] mb-2">
-                Current Limited-Time Offer
-              </h3>
-              <p className="text-sm text-[#51615D] leading-relaxed">
-                This 1-month cooling plus 24-month 100% monthly cashback plan is a limited-time launch offer.
-                Upcoming EDR Groups projects will feature new seasonal offers with independent terms.
-              </p>
-            </div>
+            <Tilt3DCard maxTilt={5} className="rounded-2xl">
+              <div className="edr-bevel-card rounded-2xl p-7 h-full">
+                <p className="font-mono-num text-xs font-semibold text-[#A67C23] mb-3">01</p>
+                <h3 className="font-display text-xl font-bold text-[#0F1D1B] mb-2">
+                  Current Limited-Time Offer
+                </h3>
+                <p className="text-sm text-[#51615D] leading-relaxed">
+                  This 1-month cooling plus 24-month 100% monthly cashback plan is a limited-time launch offer.
+                  Upcoming EDR Groups projects will feature new seasonal offers with independent terms.
+                </p>
+              </div>
+            </Tilt3DCard>
 
-            <div className="edr-surface edr-surface-hover rounded-2xl p-7">
-              <p className="font-mono-num text-xs font-semibold text-[#0D6B57] mb-3">02</p>
-              <h3 className="font-display text-xl font-semibold text-[#0F1D1B] mb-2">
-                Anyone Can Earn 2%
-              </h3>
-              <p className="text-sm text-[#51615D] leading-relaxed">
-                Sign in, copy your personal link, and share it over WhatsApp or phone. Track every verified
-                referral bonus, approval status, and bank UTR payout live inside your dashboard.
-              </p>
-            </div>
+            <Tilt3DCard maxTilt={5} className="rounded-2xl">
+              <div className="edr-bevel-card rounded-2xl p-7 h-full">
+                <p className="font-mono-num text-xs font-semibold text-[#0D6B57] mb-3">02</p>
+                <h3 className="font-display text-xl font-bold text-[#0F1D1B] mb-2">
+                  Anyone Can Earn 2%
+                </h3>
+                <p className="text-sm text-[#51615D] leading-relaxed">
+                  Sign in, copy your personal link, and share it over WhatsApp or phone. Track every verified
+                  referral bonus, approval status, and bank UTR payout live inside your dashboard.
+                </p>
+              </div>
+            </Tilt3DCard>
 
-            <div className="edr-surface edr-surface-hover rounded-2xl p-7">
-              <p className="font-mono-num text-xs font-semibold text-[#51615D] mb-3">03</p>
-              <h3 className="font-display text-xl font-semibold text-[#0F1D1B] mb-2">
-                Full Buyer Transparency
-              </h3>
-              <p className="text-sm text-[#51615D] leading-relaxed">
-                Every customer receives a clear 25-month schedule (Month 1 cooling + 24 monthly installments
-                adjusted to the exact paisa), UTR verification, and downloadable CSV ledgers.
-              </p>
-            </div>
+            <Tilt3DCard maxTilt={5} className="rounded-2xl">
+              <div className="edr-bevel-card rounded-2xl p-7 h-full">
+                <p className="font-mono-num text-xs font-semibold text-[#51615D] mb-3">03</p>
+                <h3 className="font-display text-xl font-bold text-[#0F1D1B] mb-2">
+                  Full Buyer Transparency
+                </h3>
+                <p className="text-sm text-[#51615D] leading-relaxed">
+                  Every customer receives a clear 25-month schedule (Month 1 cooling + 24 monthly installments
+                  adjusted to the exact paisa), UTR verification, and downloadable CSV ledgers.
+                </p>
+              </div>
+            </Tilt3DCard>
           </div>
         </div>
       </section>

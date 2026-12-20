@@ -1,5 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Gift,
+  Info,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import {
   buildReturnSchedule,
   formatINR,
@@ -15,27 +24,52 @@ interface ReturnCalculatorProps {
 
 interface CashbackTierRow {
   amount: number;
+  label: string;
   popular?: boolean;
 }
 
 const CASHBACK_TIERS: CashbackTierRow[] = [
-  { amount: 10000 },
-  { amount: 50000 },
-  { amount: 100000, popular: true },
-  { amount: 200000 },
-  { amount: 500000 },
-  { amount: 1000000, popular: true },
-  { amount: 1500000 },
-  { amount: 2000000 },
-  { amount: 5000000 },
-  { amount: 7500000 },
-  { amount: 10000000 },
-  { amount: 20000000 },
-  { amount: 50000000 },
-  { amount: 100000000 },
+  { amount: 10000, label: '₹10 Thousand' },
+  { amount: 50000, label: '₹50 Thousand' },
+  { amount: 100000, label: '₹1 Lakh', popular: true },
+  { amount: 200000, label: '₹2 Lakh' },
+  { amount: 500000, label: '₹5 Lakh' },
+  { amount: 1000000, label: '₹10 Lakh', popular: true },
+  { amount: 1500000, label: '₹15 Lakh' },
+  { amount: 2000000, label: '₹20 Lakh' },
+  { amount: 5000000, label: '₹50 Lakh' },
+  { amount: 7500000, label: '₹75 Lakh' },
+  { amount: 10000000, label: '₹1 Crore' },
+  { amount: 20000000, label: '₹2 Crore' },
+  { amount: 50000000, label: '₹5 Crore' },
+  { amount: 100000000, label: '₹10 Crore' },
+];
+
+const QUICK_PRESETS = [
+  { amount: 10000, short: '₹10K' },
+  { amount: 50000, short: '₹50K' },
+  { amount: 100000, short: '₹1L' },
+  { amount: 500000, short: '₹5L' },
+  { amount: 1000000, short: '₹10L' },
+  { amount: 5000000, short: '₹50L' },
+  { amount: 10000000, short: '₹1Cr' },
+  { amount: 100000000, short: '₹10Cr' },
 ];
 
 type AmountFilter = 'all' | 'below_1l' | '1l_10l' | 'above_10l';
+
+function formatReadableWords(amount: number): string {
+  if (amount >= 10000000) {
+    const cr = amount / 10000000;
+    return `${Number.isInteger(cr) ? cr : cr.toFixed(2)} Crore`;
+  }
+  if (amount >= 100000) {
+    const l = amount / 100000;
+    return `${Number.isInteger(l) ? l : l.toFixed(2)} Lakh`;
+  }
+  const k = amount / 1000;
+  return `${Number.isInteger(k) ? k : k.toFixed(1)} Thousand`;
+}
 
 export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorProps) {
   const [filter, setFilter] = useState<AmountFilter>('all');
@@ -103,39 +137,103 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
   };
 
   return (
-    <section id="calculator" className="py-20 lg:py-24 bg-white border-y border-[#E2E8E5]">
+    <section
+      id="calculator"
+      className="py-20 lg:py-24 bg-[#FAF9F6] border-y border-[#E3DFD7] text-[#162328]"
+    >
       <div className="max-w-7xl mx-auto px-6">
+        {/* Classic Calm Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wider text-[#A67C23] mb-2">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#8E6A1E] mb-2.5">
+              <Sparkles className="w-3.5 h-3.5" />
               Limited-Time Offer · 100% Return Scheme
             </p>
-            <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-[#0F1D1B]">
+            <h2 className="font-display text-3xl lg:text-[2.6rem] font-bold tracking-tight text-[#12232B] leading-tight">
               Monthly proposed cashback, at a glance.
             </h2>
-            <p className="text-sm text-[#51615D] mt-3 leading-relaxed">
-              If an eligible plot purchase qualifies, the proposed monthly amount depends on the purchase
-              amount. Compare ₹10,000 to ₹10 crore below.
+            <p className="text-[15px] text-[#536266] mt-3 leading-relaxed">
+              Pick or type any plot purchase amount from{' '}
+              <strong className="text-[#12232B]">₹10,000</strong> to{' '}
+              <strong className="text-[#12232B]">₹10 Crore</strong> to see your exact monthly
+              payouts and the 2% referral bonus clearly.
             </p>
           </div>
-          <div className="font-mono-num text-xs font-semibold text-[#0D6B57] bg-[#E9F4F1] border border-[#0D6B57]/20 rounded-xl px-4 py-2.5 whitespace-nowrap shrink-0">
+          <div className="inline-flex items-center gap-2 font-mono-num text-xs font-semibold text-[#0E6245] bg-[#EAF4EF] border border-[#C6DFD2] rounded-xl px-4 py-2.5 whitespace-nowrap shrink-0">
             ₹10,000 → ₹10,00,00,000
           </div>
         </div>
 
-        {/* Rounded Custom Amount Calculator */}
-        <div className="grid lg:grid-cols-12 gap-6 items-stretch mb-10">
-          <div className="lg:col-span-7 rounded-2xl bg-[#F4F6F5] border border-[#E2E8E5] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        {/* Simple 3-Step Visual How-It-Works Guide */}
+        <div className="grid sm:grid-cols-3 gap-4 mb-10">
+          <div className="rounded-2xl bg-white border border-[#E3DFD7] p-5 flex items-start gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF3F4] text-[#12232B] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#536266]">Step 1</p>
+              <p className="text-sm font-bold text-[#12232B] mt-0.5">Select &amp; Buy Plot</p>
+              <p className="text-xs text-[#647276] mt-1 leading-relaxed">
+                Choose any eligible plan between ₹10,000 and ₹10 Crore.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#FBF6EA] border border-[#E7D3A3] p-5 flex items-start gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-[#EFE0BC] text-[#7A5912] flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#8E6A1E]">
+                Step 2 · Month 1
+              </p>
+              <p className="text-sm font-bold text-[#4D3809] mt-0.5">
+                {settings.coolingMonths} Cooling Month
+              </p>
+              <p className="text-xs text-[#7A5F24] mt-1 leading-relaxed">
+                Verification &amp; registration setup period before payouts start.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#EAF4EF] border border-[#C6DFD2] p-5 flex items-start gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-[#CFE8DA] text-[#0E6245] flex items-center justify-center shrink-0">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#0E6245]">
+                Step 3 · Months 2–25
+              </p>
+              <p className="text-sm font-bold text-[#0A422E] mt-0.5">
+                {settings.payoutMonths} Monthly Payouts
+              </p>
+              <p className="text-xs text-[#2E624D] mt-1 leading-relaxed">
+                ~{breakdown.monthlyPercentApprox.toFixed(2)}% paid monthly until 100% is settled.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Classic Two-Column Calculator + Summary Card */}
+        <div className="grid lg:grid-cols-12 gap-6 items-stretch mb-12">
+          {/* Left: Clean Ivory Controls */}
+          <div className="lg:col-span-7 rounded-2xl bg-white border border-[#E3DFD7] shadow-[0_10px_30px_-20px_rgba(18,35,43,0.16)] p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                 <div>
-                  <p className="text-xs font-medium text-[#51615D]">Calculate a custom amount</p>
-                  <label htmlFor="custom-cashback-amt" className="text-sm font-semibold text-[#0F1D1B]">
-                    Selected amount
+                  <label
+                    htmlFor="custom-cashback-amt"
+                    className="block text-xs font-semibold uppercase tracking-wider text-[#536266]"
+                  >
+                    Enter plot purchase amount
                   </label>
+                  <p className="text-lg font-display font-bold text-[#0E6245] mt-1">
+                    ₹{formatReadableWords(clampedAmount)}
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[#DCE5E1] focus-within:border-[#0D6B57] bg-white px-4 py-2 shadow-xs">
-                  <span className="font-mono-num text-sm text-[#51615D]">₹</span>
+
+                <div className="flex items-center gap-2 rounded-xl border-2 border-[#D4CFC5] focus-within:border-[#0E6245] bg-[#FAF9F6] px-4 py-2.5 transition-colors">
+                  <span className="font-mono-num text-base font-semibold text-[#536266]">₹</span>
                   <input
                     id="custom-cashback-amt"
                     type="number"
@@ -147,75 +245,143 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                       const val = Number(e.target.value);
                       if (Number.isFinite(val)) setSelectedAmount(val);
                     }}
-                    className="font-mono-num text-2xl font-semibold text-[#0F1D1B] w-44 text-right bg-transparent focus:outline-none"
+                    className="font-mono-num text-2xl font-bold text-[#12232B] w-44 text-right bg-transparent focus:outline-none"
                   />
                 </div>
               </div>
 
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={0.1}
-                value={sliderPos}
-                onChange={(e) => handleSlider(Number(e.target.value))}
-                aria-label="Custom plot purchase amount"
-                className="w-full edr-slider my-2"
-              />
-              <div className="flex justify-between text-xs font-mono-num text-[#51615D] mt-2">
-                <span>₹10,000</span>
-                <span className="text-[#0D6B57] font-semibold">{formatINRCompact(clampedAmount)}</span>
-                <span>₹10 Cr</span>
+              {/* One-Tap Preset Amount Pills */}
+              <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Quick amount presets">
+                {QUICK_PRESETS.map((preset) => {
+                  const active = clampedAmount === preset.amount;
+                  return (
+                    <button
+                      key={preset.amount}
+                      type="button"
+                      onClick={() => setSelectedAmount(preset.amount)}
+                      className={`px-3.5 py-2 text-xs font-mono-num font-semibold rounded-lg border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#0E6245] border-[#0E6245] text-white shadow-sm'
+                          : 'bg-[#FAF9F6] border-[#E3DFD7] text-[#324348] hover:border-[#0E6245] hover:text-[#0E6245]'
+                      }`}
+                    >
+                      {preset.short}
+                    </button>
+                  );
+                })}
               </div>
-              <p className="text-xs text-[#0D6B57] font-medium mt-4">
-                Proposed ~{breakdown.monthlyPercentApprox.toFixed(2)}% cashback every month ·{' '}
-                {settings.payoutMonths} payments
-              </p>
+
+              {/* Smooth Slider */}
+              <div className="px-1">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  value={sliderPos}
+                  onChange={(e) => handleSlider(Number(e.target.value))}
+                  aria-label="Custom plot purchase amount"
+                  className="w-full edr-slider my-2"
+                />
+                <div className="flex justify-between text-xs font-mono-num text-[#647276] mt-1.5">
+                  <span>₹10,000</span>
+                  <span className="font-semibold text-[#12232B]">
+                    {formatINR(clampedAmount)}
+                  </span>
+                  <span>₹10 Crore</span>
+                </div>
+              </div>
             </div>
 
-            {/* Subtle Champagne 2% Referral Callout */}
-            <div className="rounded-xl p-4 sm:p-5 bg-[#FBF5E6] border border-[#E6CE91] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-[#6E4F0E]">
-                  {settings.referralL1Rate}% Referral Cashback — Open to Everyone
-                </p>
-                <p className="text-xs text-[#7D5D1C] mt-0.5">
-                  Anyone who refers a qualifying buyer earns a direct {settings.referralL1Rate}% bonus upon approval.
-                </p>
+            {/* Easy Visual 25-Month Payout Bar */}
+            <div className="rounded-xl bg-[#FAF9F6] border border-[#E3DFD7] p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[#12232B]">
+                  Visual 25-month payout timeline
+                </span>
+                <span className="font-mono-num text-[#536266]">
+                  1 + {settings.payoutMonths} = {breakdown.totalMonths} months
+                </span>
               </div>
-              <p className="font-mono-num text-2xl font-bold text-[#8A610C] shrink-0">
-                {formatINR(breakdown.referralBonus2Pct, true)}
-              </p>
+
+              <div className="flex items-center gap-1.5 h-3.5 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#C99B3B] rounded-l-full"
+                  style={{ width: '9%' }}
+                  title="Month 1: Cooling Period (₹0)"
+                />
+                <div
+                  className="h-full bg-[#0E6245] flex-1 rounded-r-full"
+                  title={`Months 2–25: ${settings.payoutMonths} monthly cashback payments totaling 100%`}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#536266]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C99B3B]" />
+                  Month 1: Cooling (₹0)
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#0E6245]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#0E6245]" />
+                  Months 2–25: {settings.payoutMonths} payouts (~
+                  {breakdown.monthlyPercentApprox.toFixed(2)}%/mo)
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 rounded-2xl edr-hero-dark text-white p-6 sm:p-8 flex flex-col justify-between shadow-[0_20px_40px_-20px_rgba(14,31,29,0.5)]">
+          {/* Right: Classic Heritage Navy-Slate Summary Card */}
+          <div className="lg:col-span-5 rounded-2xl bg-[#12232B] text-white p-6 sm:p-8 flex flex-col justify-between shadow-[0_22px_46px_-22px_rgba(18,35,43,0.65)] border border-[#223944]">
             <div className="space-y-5">
-              <div>
-                <p className="text-xs text-[#B6CCC7]">Monthly cashback</p>
-                <p className="font-mono-num text-3xl sm:text-4xl font-semibold text-white mt-1">
-                  {formatINR(breakdown.monthlyCashback, true)}
-                </p>
-                <p className="text-xs text-[#E8C675] mt-1">
-                  After {settings.coolingMonths} cooling month
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-white/12 flex justify-between items-baseline gap-4">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs text-[#B6CCC7]">Final cashback</p>
-                  <p className="text-[11px] text-[#95B0A9]">Adjusted to settle the exact total</p>
+                  <p className="text-xs font-medium text-[#B8CBD1]">Estimated monthly payout</p>
+                  <p className="font-mono-num text-3xl sm:text-4xl font-bold text-white mt-1.5 tracking-tight">
+                    {formatINR(breakdown.monthlyCashback, true)}
+                  </p>
+                  <p className="text-xs text-[#E5C16E] mt-1.5">
+                    Paid monthly for {settings.payoutMonths - 1} months after cooling
+                  </p>
                 </div>
-                <p className="font-mono-num text-lg font-semibold text-white">
-                  {formatINR(breakdown.finalCashback, true)}
-                </p>
+                <span className="text-[11px] font-semibold text-[#12232B] bg-[#E5C16E] px-2.5 py-1 rounded-lg shrink-0">
+                  100% Back
+                </span>
               </div>
 
-              <div className="pt-4 border-t border-white/12 flex justify-between items-center text-sm">
-                <span className="text-[#B6CCC7]">Timeline</span>
-                <span className="font-mono-num font-semibold text-white">
-                  {settings.coolingMonths} + {settings.payoutMonths} = {breakdown.totalMonths} months
-                </span>
+              <div className="rounded-xl bg-white/[0.06] border border-white/10 divide-y divide-white/10 text-sm">
+                <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[#D1DFE3]">Final (25th) month payout</p>
+                    <p className="text-[11px] text-[#95ABB2]">Adjusted to settle exact total</p>
+                  </div>
+                  <p className="font-mono-num font-semibold text-white">
+                    {formatINR(breakdown.finalCashback, true)}
+                  </p>
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <p className="text-xs text-[#D1DFE3]">Total returned (100%)</p>
+                  <p className="font-mono-num font-bold text-[#74D9B0]">
+                    {formatINR(breakdown.totalCashback, true)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Friendly 2% Referral Bonus Highlight */}
+              <div className="rounded-xl bg-[#272318] border border-[#C99B3B]/45 p-4 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <Gift className="w-4 h-4 text-[#E5C16E] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-bold text-[#F3D896]">
+                      {settings.referralL1Rate}% Referral Bonus
+                    </p>
+                    <p className="text-[11px] text-[#D8C59A] mt-0.5">
+                      Open to anyone who refers this buyer
+                    </p>
+                  </div>
+                </div>
+                <p className="font-mono-num text-lg font-bold text-[#F3D896] shrink-0">
+                  {formatINR(breakdown.referralBonus2Pct, true)}
+                </p>
               </div>
             </div>
 
@@ -223,7 +389,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
               <button
                 type="button"
                 onClick={() => onStartBooking(clampedAmount)}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 py-3.5 text-sm font-semibold rounded-xl edr-btn-gold edr-btn-shimmer cursor-pointer"
               >
                 Book at {formatINRCompact(clampedAmount)}
                 <ArrowRight className="w-4 h-4" />
@@ -231,56 +397,67 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
               <button
                 type="button"
                 onClick={() => setDetailAmount(clampedAmount)}
-                className="w-full py-2 text-xs text-[#C8DAD6] hover:text-white underline underline-offset-4 cursor-pointer"
+                className="w-full py-2.5 rounded-xl text-xs font-medium text-[#D1DFE3] hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-colors cursor-pointer"
               >
-                View full 25-month schedule
+                View full 25-month payout schedule
               </button>
             </div>
           </div>
         </div>
 
-        {/* Clean Rounded Segmented Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-5 p-1.5 rounded-xl bg-[#EDF2F0] w-fit">
-          {(
-            [
-              { id: 'all', label: 'All amounts', count: counts.all },
-              { id: 'below_1l', label: 'Below ₹1 lakh', count: counts.below_1l },
-              { id: '1l_10l', label: '₹1 lakh–₹10 lakh', count: counts['1l_10l'] },
-              { id: 'above_10l', label: 'Above ₹10 lakh', count: counts.above_10l },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFilter(item.id)}
-              className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-2 ${
-                filter === item.id
-                  ? 'bg-white text-[#0F1D1B] shadow-xs'
-                  : 'text-[#51615D] hover:text-[#0F1D1B]'
-              }`}
-            >
-              <span>{item.label}</span>
-              <span className="font-mono-num text-[11px] opacity-65">{item.count}</span>
-            </button>
-          ))}
+        {/* Comparison Table Header & Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h3 className="font-display text-xl font-bold text-[#12232B]">
+              Compare popular purchase amounts
+            </h3>
+            <p className="text-xs text-[#647276] mt-0.5">
+              Click any row to load it into the calculator above.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#ECEAE4] border border-[#DDD8CE] w-fit">
+            {(
+              [
+                { id: 'all', label: 'All', count: counts.all },
+                { id: 'below_1l', label: 'Below ₹1L', count: counts.below_1l },
+                { id: '1l_10l', label: '₹1L – ₹10L', count: counts['1l_10l'] },
+                { id: 'above_10l', label: 'Above ₹10L', count: counts.above_10l },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                  filter === item.id
+                    ? 'bg-white text-[#12232B] font-semibold shadow-xs'
+                    : 'text-[#536266] hover:text-[#12232B]'
+                }`}
+              >
+                <span>{item.label}</span>
+                <span className="font-mono-num text-[10px] opacity-65">({item.count})</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Detailed Comparison Table */}
-        <div className="edr-surface rounded-2xl overflow-hidden">
+        {/* Clean Classic Comparison Table */}
+        <div className="rounded-2xl bg-white border border-[#E3DFD7] shadow-[0_12px_32px_-22px_rgba(18,35,43,0.18)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F8FAF9] border-b border-[#E2E8E5] text-xs font-semibold text-[#51615D]">
-                  <th className="py-3.5 px-5">Purchase amount</th>
-                  <th className="py-3.5 px-4 text-right">Monthly cashback</th>
-                  <th className="py-3.5 px-4 text-right">Final cashback</th>
-                  <th className="py-3.5 px-4 text-right">Total</th>
+                <tr className="bg-[#F2F0EA] border-b border-[#DED9CE] text-[11.5px] font-semibold uppercase tracking-wider text-[#4F5D61]">
+                  <th className="py-3.5 px-5">Purchase Amount</th>
+                  <th className="py-3.5 px-4 text-right">Monthly Payout</th>
+                  <th className="py-3.5 px-4 text-right">Final Month</th>
+                  <th className="py-3.5 px-4 text-right">Total Back (100%)</th>
                   <th className="py-3.5 px-4 text-right">2% Referral</th>
-                  <th className="py-3.5 px-5 text-right">Details</th>
+                  <th className="py-3.5 px-5 text-right">Schedule</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EBF0EE]">
-                {filteredTiers.map((tier) => {
+              <tbody className="divide-y divide-[#EFECE6]">
+                {filteredTiers.map((tier, idx) => {
                   const row = getCashbackBreakdown(
                     tier.amount,
                     settings.coolingMonths,
@@ -294,35 +471,42 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                       key={tier.amount}
                       onClick={() => setSelectedAmount(tier.amount)}
                       className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#E9F4F1]/65' : 'hover:bg-[#F4F6F5]/75'
+                        isSelected
+                          ? 'bg-[#EAF4EF] ring-1 ring-inset ring-[#0E6245]/25'
+                          : idx % 2 === 1
+                          ? 'bg-[#FCFBFA] hover:bg-[#F3F2EE]'
+                          : 'bg-white hover:bg-[#F3F2EE]'
                       }`}
                     >
-                      <td className="py-3.5 px-5">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono-num font-semibold text-[#0F1D1B]">
+                      <td className="py-4 px-5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono-num font-bold text-[#12232B]">
                             {formatINR(tier.amount)}
                           </span>
                           {tier.popular && (
-                            <span className="text-[11px] font-medium text-[#A67C23]">· Popular</span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A5912] bg-[#F6E9C8] border border-[#E2C680] px-2 py-0.5 rounded-md">
+                              Popular
+                            </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#51615D] mt-0.5">
-                          {settings.coolingMonths} cooling month · {settings.payoutMonths} payments
+                        <p className="text-xs text-[#647276] mt-0.5">
+                          {tier.label} · {settings.coolingMonths} cooling + {settings.payoutMonths}{' '}
+                          monthly
                         </p>
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#0D6B57]">
+                      <td className="py-4 px-4 text-right font-mono-num font-bold text-[#0E6245]">
                         {formatINR(row.monthlyCashback, true)}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono-num text-[#0F1D1B]">
+                      <td className="py-4 px-4 text-right font-mono-num text-[#324348]">
                         {formatINR(row.finalCashback, true)}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#0F1D1B]">
+                      <td className="py-4 px-4 text-right font-mono-num font-semibold text-[#12232B]">
                         {formatINR(row.totalCashback, true)}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono-num text-[#A67C23]">
+                      <td className="py-4 px-4 text-right font-mono-num font-semibold text-[#8E6A1E]">
                         {formatINR(row.referralBonus2Pct, true)}
                       </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -330,9 +514,9 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                             setSelectedAmount(tier.amount);
                             setDetailAmount(tier.amount);
                           }}
-                          className="text-xs font-semibold text-[#0D6B57] hover:underline cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#C6DFD2] bg-[#EAF4EF] text-[#0E6245] hover:bg-[#0E6245] hover:text-white hover:border-[#0E6245] transition-colors cursor-pointer"
                         >
-                          View details
+                          View schedule
                         </button>
                       </td>
                     </tr>
@@ -343,68 +527,108 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
           </div>
         </div>
 
-        <p className="text-xs text-[#51615D] mt-4 leading-relaxed">
-          Limited-time offer terms: The 100% monthly cashback scheme (1 cooling month + 24 payments) applies
-          only to eligible plot purchases enrolled during the active offer window. Future projects or seasons
-          may introduce different promotional structures. Final payment is adjusted to settle the exact total.
-        </p>
+        {/* Friendly Plain-English Terms Note */}
+        <div className="mt-5 rounded-xl bg-[#F2F0EA] border border-[#E3DFD7] px-4 py-3.5 flex items-start gap-3 text-xs text-[#536266] leading-relaxed">
+          <Info className="w-4 h-4 text-[#8E6A1E] shrink-0 mt-0.5" />
+          <p>
+            <strong className="text-[#12232B]">Offer note:</strong> This 100% monthly cashback plan
+            (1 cooling month + 24 monthly payouts) is available on eligible plot purchases during the
+            current limited-time offer window. Future seasons or projects may offer different
+            promotional terms. The 25th month payout is adjusted by paise so your total returned
+            equals the exact purchase amount.
+          </p>
+        </div>
       </div>
 
       {/* 25-Month Schedule Detail Modal */}
       {detailAmount !== null && (
         <div
-          className="fixed inset-0 z-50 bg-[#0A1615]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#0B171D]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
+          aria-label="25-month payout schedule"
         >
-          <div className="bg-white border border-[#E2E8E5] rounded-2xl max-w-3xl w-full my-8 max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-6 py-5 border-b border-[#E2E8E5] flex items-start justify-between gap-4">
+          <div className="bg-white border border-[#E3DFD7] rounded-2xl max-w-3xl w-full my-8 max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="px-6 py-5 bg-[#12232B] text-white flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs text-[#0D6B57] font-semibold mb-1">
-                  25-Month Cashback Breakdown
+                <p className="text-xs text-[#E5C16E] font-semibold mb-1">
+                  25-Month Payout Schedule
                 </p>
-                <h3 className="font-display text-2xl font-semibold text-[#0F1D1B]">
-                  {formatINR(detailAmount, true)} Purchase Plan
+                <h3 className="font-display text-2xl font-bold text-white">
+                  {formatINR(detailAmount, true)}{' '}
+                  <span className="text-[#B8CBD1] font-medium text-base">
+                    ({formatReadableWords(detailAmount)})
+                  </span>
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailAmount(null)}
                 aria-label="Close schedule details"
-                className="p-2 rounded-lg text-[#51615D] hover:bg-[#F4F6F5] hover:text-[#0F1D1B] cursor-pointer"
+                className="p-2 rounded-lg text-[#B8CBD1] hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Quick Modal Summary KPI Strip */}
+            <div className="grid grid-cols-3 divide-x divide-[#E3DFD7] bg-[#FAF9F6] border-b border-[#E3DFD7] text-center py-3.5 px-4 text-xs">
+              <div>
+                <p className="text-[#647276]">Monthly Payout</p>
+                <p className="font-mono-num font-bold text-[#0E6245] text-sm mt-0.5">
+                  {formatINR(detailAmount / settings.payoutMonths, true)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#647276]">Total Returned</p>
+                <p className="font-mono-num font-bold text-[#12232B] text-sm mt-0.5">
+                  {formatINR(detailAmount, true)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[#647276]">2% Referral Bonus</p>
+                <p className="font-mono-num font-bold text-[#8E6A1E] text-sm mt-0.5">
+                  {formatINR((detailAmount * settings.referralL1Rate) / 100, true)}
+                </p>
+              </div>
+            </div>
+
             <div className="overflow-auto flex-1">
               <table className="w-full text-left border-collapse text-sm">
-                <thead className="sticky top-0 bg-[#F8FAF9] border-b border-[#E2E8E5] text-xs font-semibold text-[#51615D]">
+                <thead className="sticky top-0 bg-[#F2F0EA] border-b border-[#DED9CE] text-[11px] font-semibold uppercase tracking-wider text-[#4F5D61]">
                   <tr>
-                    <th className="py-3 px-5">Mo.</th>
+                    <th className="py-3 px-5">Month</th>
                     <th className="py-3 px-4">Period</th>
                     <th className="py-3 px-4 text-right">Cashback</th>
-                    <th className="py-3 px-4 text-right">Cumulative</th>
+                    <th className="py-3 px-4 text-right">Total Received</th>
                     <th className="py-3 px-5 text-right">Settled</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EBF0EE]">
+                <tbody className="divide-y divide-[#EFECE6]">
                   {detailSchedule.map((row) => (
-                    <tr key={row.monthNumber} className="hover:bg-[#F4F6F5]/60">
-                      <td className="py-2.5 px-5 font-mono-num text-[#0F1D1B]">{row.monthNumber}</td>
+                    <tr
+                      key={row.monthNumber}
+                      className={row.isCooling ? 'bg-[#FBF6EA]' : 'hover:bg-[#FAF9F6]'}
+                    >
+                      <td className="py-2.5 px-5 font-mono-num font-medium text-[#12232B]">
+                        {row.monthNumber}
+                      </td>
                       <td className="py-2.5 px-4 text-xs">
                         {row.isCooling ? (
-                          <span className="text-[#A67C23] font-semibold">Cooling Month (₹0)</span>
+                          <span className="text-[#8E6A1E] font-semibold">
+                            Cooling Month (Registration)
+                          </span>
                         ) : (
-                          <span className="text-[#0F1D1B]">{row.label}</span>
+                          <span className="text-[#324348]">{row.label}</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono-num font-semibold text-[#0D6B57]">
+                      <td className="py-2.5 px-4 text-right font-mono-num font-semibold text-[#0E6245]">
                         {formatINR(row.payoutAmount, true)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono-num text-[#51615D]">
+                      <td className="py-2.5 px-4 text-right font-mono-num text-[#536266]">
                         {formatINR(row.cumulativeReturned, true)}
                       </td>
-                      <td className="py-2.5 px-5 text-right font-mono-num text-xs text-[#0F1D1B]">
+                      <td className="py-2.5 px-5 text-right font-mono-num text-xs font-medium text-[#12232B]">
                         {row.recoveryPercent}%
                       </td>
                     </tr>
@@ -412,10 +636,11 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                 </tbody>
               </table>
             </div>
-            <div className="px-6 py-4 border-t border-[#E2E8E5] bg-[#F8FAF9] flex flex-wrap items-center justify-between gap-4">
-              <span className="text-xs text-[#51615D]">
-                2% Referral Bonus for anyone:{' '}
-                <strong className="font-mono-num text-[#A67C23]">
+
+            <div className="px-6 py-4 border-t border-[#E3DFD7] bg-[#FAF9F6] flex flex-wrap items-center justify-between gap-4">
+              <span className="text-xs text-[#536266]">
+                Anyone referring this buyer receives{' '}
+                <strong className="font-mono-num text-[#8E6A1E]">
                   {formatINR((detailAmount * settings.referralL1Rate) / 100, true)}
                 </strong>
               </span>
@@ -426,9 +651,10 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                   setDetailAmount(null);
                   onStartBooking(amt);
                 }}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold edr-btn-primary cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold edr-btn-primary edr-btn-shimmer cursor-pointer inline-flex items-center gap-1.5"
               >
                 Book This Amount
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
