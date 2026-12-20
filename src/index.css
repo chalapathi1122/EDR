@@ -1,0 +1,238 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Refined Private-Estate Palette (60-30-10) */
+  --color-canvas: #f4f6f5;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8faf9;
+  --color-obsidian: #0e1f1d;
+  --color-obsidian-soft: #152b28;
+  --color-emerald-brand: #0d6b57;
+  --color-emerald-brand-hover: #095243;
+  --color-emerald-soft: #e9f4f1;
+  --color-gold: #c49a3f;
+  --color-gold-hover: #a8812d;
+  --color-gold-soft: #fbf5e6;
+  --color-hairline: #e2e8e5;
+  --color-muted: #51615d;
+  --color-ink: #0f1d1b;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-emerald-brand);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Soft architectural surface shadows */
+.edr-surface {
+  background: #ffffff;
+  border: 1px solid #e2e8e5;
+  box-shadow: 0 4px 24px -14px rgba(14, 31, 29, 0.1);
+}
+
+.edr-surface-hover {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+}
+
+.edr-surface-hover:hover {
+  transform: translateY(-3px);
+  border-color: #c7d4cf;
+  box-shadow: 0 18px 36px -18px rgba(14, 31, 29, 0.18);
+}
+
+/* Refined emerald & champagne primary actions */
+.edr-btn-primary {
+  background: linear-gradient(135deg, #0d6b57 0%, #0a5243 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -10px rgba(13, 107, 87, 0.55);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+}
+
+.edr-btn-primary:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 12px 26px -10px rgba(13, 107, 87, 0.65);
+}
+
+.edr-btn-gold {
+  background: linear-gradient(135deg, #dfb457 0%, #c49a3f 100%);
+  color: #0e1f1d;
+  box-shadow: 0 8px 20px -10px rgba(196, 154, 63, 0.5);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+}
+
+.edr-btn-gold:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 12px 26px -10px rgba(196, 154, 63, 0.62);
+}
+
+/* Deep forest slate hero / banner surface */
+.edr-hero-dark {
+  background: radial-gradient(110% 90% at 15% 15%, #174139 0%, #0e1f1d 52%, #0a1615 100%);
+}
+
+/* Subtle champagne accent shimmer text */
+.edr-gold-text {
+  background: linear-gradient(120deg, #f3d48b 0%, #d8ab4d 50%, #f5dfab 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Clean marquee ribbon */
+@keyframes edr-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.edr-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: edr-marquee 36s linear infinite;
+}
+
+.edr-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle Ken Burns zoom-in / zoom-out hero motion */
+@keyframes edr-kenburns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-0.8%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.edr-kenburns {
+  animation: edr-kenburns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.edr-photo-zoom {
+  transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.group:hover .edr-photo-zoom {
+  transform: scale(1.05);
+}
+
+/* 3D Masterplan plot parcel subtle elevation transition */
+.edr-plot-3d-stage {
+  perspective: 1400px;
+}
+
+.edr-plot-3d-board {
+  transform-style: preserve-3d;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.edr-plot-tile {
+  transform-style: preserve-3d;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms ease;
+}
+
+.edr-plot-tile:hover,
+.edr-plot-tile[data-selected="true"] {
+  transform: translate3d(0, 0, 20px);
+  box-shadow: 0 16px 26px -8px rgba(10, 22, 21, 0.5);
+}
+
+/* Sleek modern range slider */
+input[type="range"].edr-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: #dce5e1;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].edr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #0d6b57;
+  border: 3px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(13, 107, 87, 0.35);
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].edr-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].edr-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #0d6b57;
+  border: 3px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(13, 107, 87, 0.35);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .edr-marquee-track,
+  .edr-kenburns {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,548 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable Hardened Helpers (Phase 3)
+    // ------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'venkatachalapathi1111@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidCodeFormat(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (Phase 2 / Pillar 2)
+    // ------------------------------------------------------------------
+    function isValidProgramSettings(data) {
+      return data.keys().hasAll([
+        'companyName', 'minInvestment', 'maxInvestment', 'coolingMonths',
+        'payoutMonths', 'totalReturnPercent', 'silverCommissionRate',
+        'goldCommissionRate', 'platinumCommissionRate', 'referralL1Rate',
+        'referralL2Rate', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'companyName', 'minInvestment', 'maxInvestment', 'coolingMonths',
+        'payoutMonths', 'totalReturnPercent', 'silverCommissionRate',
+        'goldCommissionRate', 'platinumCommissionRate', 'referralL1Rate',
+        'referralL2Rate', 'bankName', 'accountName', 'accountNumber',
+        'ifscCode', 'upiId', 'supportPhone', 'supportEmail', 'updatedAt'
+      ]) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100 &&
+      data.minInvestment is number && data.minInvestment >= 1000 &&
+      data.maxInvestment is number && data.maxInvestment >= data.minInvestment &&
+      data.coolingMonths is number && data.coolingMonths >= 0 && data.coolingMonths <= 12 &&
+      data.payoutMonths is number && data.payoutMonths >= 1 && data.payoutMonths <= 60 &&
+      data.totalReturnPercent is number && data.totalReturnPercent >= 1 && data.totalReturnPercent <= 500 &&
+      data.silverCommissionRate is number && data.silverCommissionRate >= 0 && data.silverCommissionRate <= 25 &&
+      data.goldCommissionRate is number && data.goldCommissionRate >= 0 && data.goldCommissionRate <= 25 &&
+      data.platinumCommissionRate is number && data.platinumCommissionRate >= 0 && data.platinumCommissionRate <= 25 &&
+      data.referralL1Rate is number && data.referralL1Rate >= 0 && data.referralL1Rate <= 20 &&
+      data.referralL2Rate is number && data.referralL2Rate >= 0 && data.referralL2Rate <= 10 &&
+      isValidOptString(data, 'bankName', 120) &&
+      isValidOptString(data, 'accountName', 120) &&
+      isValidOptString(data, 'accountNumber', 40) &&
+      isValidOptString(data, 'ifscCode', 20) &&
+      isValidOptString(data, 'upiId', 80) &&
+      isValidOptString(data, 'supportPhone', 25) &&
+      isValidOptString(data, 'supportEmail', 120) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'fullName', 'phone', 'city', 'role', 'status',
+        'referralCode', 'commissionTier', 'commissionRate', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'email', 'fullName', 'phone', 'city', 'role', 'status',
+        'referralCode', 'agentCode', 'referredByCode', 'referredByUid',
+        'referredByL2Uid', 'commissionTier', 'commissionRate',
+        'bankAccountName', 'bankAccountNumber', 'bankIfsc', 'upiId',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      data.phone is string && data.phone.size() <= 25 &&
+      data.city is string && data.city.size() <= 100 &&
+      data.role in ['customer', 'agent', 'admin'] &&
+      data.status in ['active', 'suspended'] &&
+      isValidCodeFormat(data.referralCode) &&
+      isValidOptString(data, 'agentCode', 32) &&
+      isValidOptString(data, 'referredByCode', 32) &&
+      isValidOptString(data, 'referredByUid', 128) &&
+      isValidOptString(data, 'referredByL2Uid', 128) &&
+      data.commissionTier in ['silver', 'gold', 'platinum'] &&
+      data.commissionRate is number && data.commissionRate >= 0 && data.commissionRate <= 25 &&
+      isValidOptString(data, 'bankAccountName', 120) &&
+      isValidOptString(data, 'bankAccountNumber', 40) &&
+      isValidOptString(data, 'bankIfsc', 20) &&
+      isValidOptString(data, 'upiId', 80) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidCodeRegistry(data) {
+      return data.keys().hasAll(['code', 'type', 'ownerUid', 'displayName', 'createdAt']) &&
+      data.keys().hasOnly(['code', 'type', 'ownerUid', 'displayName', 'commissionTier', 'createdAt']) &&
+      isValidCodeFormat(data.code) &&
+      data.type in ['referral', 'agent'] &&
+      isValidId(data.ownerUid) &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+      (!( 'commissionTier' in data ) || data.commissionTier in ['silver', 'gold', 'platinum']) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPlot(data) {
+      return data.keys().hasAll([
+        'projectName', 'plotNumber', 'location', 'areaSqYds', 'price',
+        'facing', 'approval', 'status', 'coolingMonths', 'payoutMonths',
+        'monthlyPayout', 'imageKey', 'description', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'projectName', 'plotNumber', 'location', 'areaSqYds', 'price',
+        'facing', 'approval', 'status', 'coolingMonths', 'payoutMonths',
+        'monthlyPayout', 'imageKey', 'description', 'createdAt', 'updatedAt'
+      ]) &&
+      data.projectName is string && data.projectName.size() >= 2 && data.projectName.size() <= 120 &&
+      data.plotNumber is string && data.plotNumber.size() >= 1 && data.plotNumber.size() <= 40 &&
+      data.location is string && data.location.size() <= 160 &&
+      data.areaSqYds is number && data.areaSqYds > 0 && data.areaSqYds <= 100000 &&
+      data.price is number && data.price >= 10000 && data.price <= 100000000 &&
+      data.facing is string && data.facing.size() <= 40 &&
+      data.approval is string && data.approval.size() <= 60 &&
+      data.status in ['available', 'reserved', 'sold'] &&
+      data.coolingMonths is number && data.coolingMonths >= 0 && data.coolingMonths <= 12 &&
+      data.payoutMonths is number && data.payoutMonths >= 1 && data.payoutMonths <= 60 &&
+      data.monthlyPayout is number && data.monthlyPayout > 0 && data.monthlyPayout <= 100000000 &&
+      data.imageKey is string && data.imageKey.size() <= 80 &&
+      data.description is string && data.description.size() <= 600 &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll([
+        'purchaseCode', 'customerUid', 'customerName', 'plotId', 'plotLabel',
+        'projectName', 'amount', 'coolingMonths', 'payoutMonths', 'monthlyPayout',
+        'totalReturnTarget', 'totalPaidOut', 'monthsPaid', 'status',
+        'paymentMode', 'paymentReference', 'paymentDate', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'purchaseCode', 'customerUid', 'customerName', 'plotId', 'plotLabel',
+        'projectName', 'amount', 'coolingMonths', 'payoutMonths', 'monthlyPayout',
+        'totalReturnTarget', 'totalPaidOut', 'monthsPaid', 'status',
+        'paymentMode', 'paymentReference', 'paymentDate',
+        'agentUid', 'agentCode', 'agentName', 'referrerUid', 'referrerCode',
+        'referrerL2Uid', 'notes', 'coolingEndsAt', 'approvedAt',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.purchaseCode is string && data.purchaseCode.size() >= 3 && data.purchaseCode.size() <= 40 &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+      data.plotId is string && data.plotId.size() <= 128 &&
+      data.plotLabel is string && data.plotLabel.size() <= 160 &&
+      data.projectName is string && data.projectName.size() <= 120 &&
+      data.amount is number && data.amount >= 10000 && data.amount <= 100000000 &&
+      data.coolingMonths is number && data.coolingMonths >= 0 && data.coolingMonths <= 12 &&
+      data.payoutMonths is number && data.payoutMonths >= 1 && data.payoutMonths <= 60 &&
+      data.monthlyPayout is number && data.monthlyPayout > 0 && data.monthlyPayout <= 100000000 &&
+      data.totalReturnTarget is number && data.totalReturnTarget >= data.amount &&
+      data.totalPaidOut is number && data.totalPaidOut >= 0 && data.totalPaidOut <= data.totalReturnTarget * 1.05 &&
+      data.monthsPaid is number && data.monthsPaid >= 0 && data.monthsPaid <= 60 &&
+      data.status in ['pending', 'active', 'completed', 'rejected'] &&
+      data.paymentMode in ['bank_transfer', 'upi', 'rtgs_neft', 'cheque'] &&
+      data.paymentReference is string && data.paymentReference.size() <= 100 &&
+      data.paymentDate is string && data.paymentDate.size() <= 30 &&
+      isValidOptString(data, 'agentUid', 128) &&
+      isValidOptString(data, 'agentCode', 32) &&
+      isValidOptString(data, 'agentName', 120) &&
+      isValidOptString(data, 'referrerUid', 128) &&
+      isValidOptString(data, 'referrerCode', 32) &&
+      isValidOptString(data, 'referrerL2Uid', 128) &&
+      isValidOptString(data, 'notes', 500) &&
+      isValidOptString(data, 'coolingEndsAt', 40) &&
+      isValidOptString(data, 'approvedAt', 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidPayoutInstallment(data) {
+      return data.keys().hasAll([
+        'purchaseId', 'customerUid', 'customerName', 'monthNumber',
+        'dueMonthLabel', 'dueDateIso', 'amount', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'purchaseId', 'customerUid', 'customerName', 'monthNumber',
+        'dueMonthLabel', 'dueDateIso', 'amount', 'status',
+        'utrReference', 'paidAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.purchaseId) &&
+      isValidId(data.customerUid) &&
+      data.customerName is string && data.customerName.size() <= 120 &&
+      data.monthNumber is number && data.monthNumber >= 1 && data.monthNumber <= 60 &&
+      data.dueMonthLabel is string && data.dueMonthLabel.size() <= 40 &&
+      data.dueDateIso is string && data.dueDateIso.size() <= 30 &&
+      data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+      data.status in ['cooling', 'scheduled', 'processing', 'paid', 'hold'] &&
+      isValidOptString(data, 'utrReference', 100) &&
+      isValidOptString(data, 'paidAt', 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'txCode', 'userUid', 'purchaseId', 'type', 'direction', 'amount',
+        'status', 'paymentMode', 'reference', 'description', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'txCode', 'userUid', 'purchaseId', 'type', 'direction', 'amount',
+        'status', 'paymentMode', 'reference', 'description', 'createdAt', 'updatedAt'
+      ]) &&
+      data.txCode is string && data.txCode.size() >= 3 && data.txCode.size() <= 40 &&
+      isValidId(data.userUid) &&
+      data.purchaseId is string && data.purchaseId.size() <= 128 &&
+      data.type in ['purchase_payment', 'monthly_payout', 'commission_payout', 'referral_payout', 'refund'] &&
+      data.direction in ['debit', 'credit'] &&
+      data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+      data.status in ['pending', 'completed', 'failed'] &&
+      data.paymentMode is string && data.paymentMode.size() <= 40 &&
+      data.reference is string && data.reference.size() <= 100 &&
+      data.description is string && data.description.size() <= 300 &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidCommission(data) {
+      return data.keys().hasAll([
+        'commissionCode', 'agentUid', 'agentCode', 'agentName', 'purchaseId',
+        'purchaseCode', 'customerName', 'plotLabel', 'saleAmount', 'ratePercent',
+        'commissionAmount', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'commissionCode', 'agentUid', 'agentCode', 'agentName', 'purchaseId',
+        'purchaseCode', 'customerName', 'plotLabel', 'saleAmount', 'ratePercent',
+        'commissionAmount', 'status', 'utrReference', 'paidAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.commissionCode is string && data.commissionCode.size() <= 40 &&
+      isValidId(data.agentUid) &&
+      data.agentCode is string && data.agentCode.size() <= 32 &&
+      data.agentName is string && data.agentName.size() <= 120 &&
+      isValidId(data.purchaseId) &&
+      data.purchaseCode is string && data.purchaseCode.size() <= 40 &&
+      data.customerName is string && data.customerName.size() <= 120 &&
+      data.plotLabel is string && data.plotLabel.size() <= 160 &&
+      data.saleAmount is number && data.saleAmount >= 10000 && data.saleAmount <= 100000000 &&
+      data.ratePercent is number && data.ratePercent >= 0 && data.ratePercent <= 25 &&
+      data.commissionAmount is number && data.commissionAmount >= 0 && data.commissionAmount <= 25000000 &&
+      data.status in ['pending', 'approved', 'paid', 'cancelled'] &&
+      isValidOptString(data, 'utrReference', 100) &&
+      isValidOptString(data, 'paidAt', 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidReferral(data) {
+      return data.keys().hasAll([
+        'referralCode', 'referrerUid', 'referrerName', 'referredUid', 'referredName',
+        'level', 'purchaseId', 'purchaseCode', 'purchaseAmount', 'ratePercent',
+        'bonusAmount', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'referralCode', 'referrerUid', 'referrerName', 'referredUid', 'referredName',
+        'level', 'purchaseId', 'purchaseCode', 'purchaseAmount', 'ratePercent',
+        'bonusAmount', 'status', 'utrReference', 'paidAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.referralCode is string && data.referralCode.size() <= 32 &&
+      isValidId(data.referrerUid) &&
+      data.referrerName is string && data.referrerName.size() <= 120 &&
+      isValidId(data.referredUid) &&
+      data.referredName is string && data.referredName.size() <= 120 &&
+      data.level in [1, 2] &&
+      isValidId(data.purchaseId) &&
+      data.purchaseCode is string && data.purchaseCode.size() <= 40 &&
+      data.purchaseAmount is number && data.purchaseAmount >= 10000 && data.purchaseAmount <= 100000000 &&
+      data.ratePercent is number && data.ratePercent >= 0 && data.ratePercent <= 20 &&
+      data.bonusAmount is number && data.bonusAmount >= 0 && data.bonusAmount <= 20000000 &&
+      data.status in ['pending', 'approved', 'paid', 'cancelled'] &&
+      isValidOptString(data, 'utrReference', 100) &&
+      isValidOptString(data, 'paidAt', 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'name', 'phone', 'investmentRange', 'preferredProject',
+        'message', 'source', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'name', 'phone', 'email', 'investmentRange', 'preferredProject',
+        'message', 'source', 'agentUid', 'agentCode', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 25 &&
+      isValidOptString(data, 'email', 160) &&
+      data.investmentRange is string && data.investmentRange.size() <= 80 &&
+      data.preferredProject is string && data.preferredProject.size() <= 120 &&
+      data.message is string && data.message.size() <= 800 &&
+      data.source in ['landing', 'agent_assisted'] &&
+      isValidOptString(data, 'agentUid', 128) &&
+      isValidOptString(data, 'agentCode', 32) &&
+      data.status in ['new', 'contacted', 'converted', 'closed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Match Blocks (Exhaustive for Blueprint)
+    // ------------------------------------------------------------------
+
+    // Admin registry (server/console managed only)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Global offer & commission settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(settingId) && isValidProgramSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidProgramSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Private user profiles (PII protected)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidUserProfile(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        (
+          (isAdmin()) ||
+          (
+            isOwner(uid) &&
+            incoming().email == request.auth.token.email &&
+            incoming().role in ['customer', 'agent'] &&
+            incoming().status == 'active' &&
+            incoming().commissionTier == 'silver' &&
+            incoming().commissionRate == 3
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'city', 'bankAccountName', 'bankAccountNumber',
+              'bankIfsc', 'upiId', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Split non-PII lookup table for referral & agent codes
+    match /codes/{code} {
+      allow get: if isValidCodeFormat(code) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidCodeFormat(code) && isValidCodeRegistry(incoming()) &&
+        incoming().code == code &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid);
+      allow update: if isAdmin() && isValidCodeFormat(code) && isValidCodeRegistry(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidCodeFormat(code);
+    }
+
+    // Real estate plot catalog (public read, admin write)
+    match /plots/{plotId} {
+      allow get: if isValidId(plotId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(plotId) && isValidPlot(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(plotId) && isValidPlot(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(plotId);
+    }
+
+    // Customer plot purchases
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isSignedIn() && (
+        isAdmin() ||
+        existing().customerUid == request.auth.uid ||
+        existing().agentUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().customerUid == request.auth.uid ||
+        existing().agentUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser() && isValidId(purchaseId) && isValidPurchase(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().customerUid == request.auth.uid &&
+            incoming().status == 'pending' &&
+            incoming().totalPaidOut == 0 &&
+            incoming().monthsPaid == 0 &&
+            !( 'approvedAt' in incoming() ) &&
+            !( 'coolingEndsAt' in incoming() )
+          )
+        );
+      allow update: if isAdmin() && isValidId(purchaseId) && isValidPurchase(incoming()) &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(purchaseId);
+
+      // Subcollection: 24-month payout schedule + cooling period (Master Gate)
+      match /payouts/{payoutId} {
+        allow get: if isValidId(purchaseId) && isValidId(payoutId) && isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/purchases/$(purchaseId)).data.customerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/purchases/$(purchaseId)).data.agentUid == request.auth.uid
+        );
+        allow list: if isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/purchases/$(purchaseId)).data.customerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/purchases/$(purchaseId)).data.agentUid == request.auth.uid
+        );
+        allow create: if isAdmin() && isValidId(purchaseId) && isValidId(payoutId) &&
+          isValidPayoutInstallment(incoming()) &&
+          incoming().purchaseId == purchaseId &&
+          incoming().createdAt == request.time;
+        allow update: if isAdmin() && isValidId(purchaseId) && isValidId(payoutId) &&
+          isValidPayoutInstallment(incoming()) &&
+          incoming().purchaseId == existing().purchaseId &&
+          incoming().customerUid == existing().customerUid &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isAdmin() && isValidId(purchaseId) && isValidId(payoutId);
+      }
+    }
+
+    // Immutable financial transaction ledger
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (
+        isAdmin() || existing().userUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().userUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser() && isValidId(txId) && isValidTransaction(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().userUid == request.auth.uid &&
+            incoming().type == 'purchase_payment' &&
+            incoming().direction == 'debit' &&
+            incoming().status == 'pending'
+          )
+        );
+      allow update: if isAdmin() && isValidId(txId) && isValidTransaction(incoming()) &&
+        incoming().userUid == existing().userUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    // Agent commission ledger
+    match /commissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isSignedIn() && (
+        isAdmin() || existing().agentUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().agentUid == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(commissionId) && isValidCommission(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(commissionId) && isValidCommission(incoming()) &&
+        incoming().agentUid == existing().agentUid &&
+        incoming().purchaseId == existing().purchaseId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(commissionId);
+    }
+
+    // Two-tier referral reward ledger
+    match /referrals/{referralId} {
+      allow get: if isValidId(referralId) && isSignedIn() && (
+        isAdmin() ||
+        existing().referrerUid == request.auth.uid ||
+        existing().referredUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().referrerUid == request.auth.uid ||
+        existing().referredUid == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(referralId) && isValidReferral(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(referralId) && isValidReferral(incoming()) &&
+        incoming().referrerUid == existing().referrerUid &&
+        incoming().referredUid == existing().referredUid &&
+        incoming().purchaseId == existing().purchaseId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(referralId);
+    }
+
+    // Landing page & agent-assisted customer inquiries
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isSignedIn() && (
+        isAdmin() || existing().agentUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().agentUid == request.auth.uid
+      );
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().status == 'new' &&
+        (
+          incoming().source == 'landing' ||
+          (isVerifiedUser() && incoming().source == 'agent_assisted' && incoming().agentUid == request.auth.uid)
+        );
+      allow update: if isAdmin() && isValidId(inquiryId) && isValidInquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+  }
+}

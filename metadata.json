@@ -1,0 +1,6 @@
+{
+  "name": "EDR Groups",
+  "description": "EDR Groups plotted real estate platform with 1-month cooling and 24-month 100% return schedules, role-based dashboards for Admin, Agent, and Customer, commissions, transactions, and referral rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
