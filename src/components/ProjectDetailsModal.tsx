@@ -23,25 +23,25 @@ export function ProjectDetailsModal({
   const blueprint = PROJECT_BLUEPRINT[projectKey];
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0C1716]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#071321]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label={`${project.name} details`}
     >
-      <div className="bg-white border border-[#E2E8E5] rounded-2xl max-w-4xl w-full my-8 max-h-[92vh] overflow-y-auto shadow-2xl">
-        <div className="relative h-64 sm:h-72 bg-[#0E1F1D] overflow-hidden">
+      <div className="bg-white border border-[#DCE3EA] rounded-2xl max-w-4xl w-full my-8 max-h-[92vh] overflow-y-auto shadow-2xl">
+        <div className="relative h-64 sm:h-72 bg-[#0C1C2C] overflow-hidden">
           <img
             src={project.image}
             alt={project.name}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover edr-kenburns"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1F1D] via-[#0E1F1D]/45 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1826] via-[#0F2438]/45 to-transparent" />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close project details"
-            className="absolute top-4 right-4 p-2 rounded-xl bg-[#0E1F1D]/65 hover:bg-[#0E1F1D] text-white transition-colors cursor-pointer"
+            className="absolute top-4 right-4 p-2 rounded-xl bg-[#0B1826]/70 hover:bg-[#0B1826] text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -88,7 +88,7 @@ export function ProjectDetailsModal({
           </div>
 
           {/* Dedicated 3D Brochure Layout Blueprint Preview */}
-          <div className="rounded-2xl bg-[#0E1F1D] text-white p-5 sm:p-6 border border-[#C49A3F]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="rounded-2xl bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D4F41] text-white p-5 sm:p-6 border border-[#C9A24B]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div className="space-y-1.5">
               <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#E8C675]">
                 <Layers className="w-3.5 h-3.5" />

@@ -162,7 +162,7 @@ export function CustomerDashboard({
   const activeNavLabel = navItems.find((n) => n.id === tab)?.label || 'Overview';
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F4F6F8] flex flex-col lg:flex-row">
       <PortalSidebar
         roleLabel="Customer Access"
         roleIcon={<Home className="w-3.5 h-3.5" />}
@@ -181,13 +181,13 @@ export function CustomerDashboard({
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-[#E2E8E5] px-5 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#D4DEE6] px-5 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 rounded-xl text-[#0F1D1B] hover:bg-[#F4F6F5] cursor-pointer"
+              className="lg:hidden p-2 rounded-xl text-[#0F2438] hover:bg-[#F4F6F8] cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>

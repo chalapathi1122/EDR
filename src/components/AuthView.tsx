@@ -95,7 +95,7 @@ export function AuthView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] grid lg:grid-cols-12">
+    <div className="min-h-screen bg-[#F4F6F8] grid lg:grid-cols-12">
       {/* Left Architectural Panel */}
       <div className="hidden lg:flex lg:col-span-5 relative edr-hero-dark text-white flex-col justify-between p-12 overflow-hidden">
         <img
@@ -104,8 +104,8 @@ export function AuthView({
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-30 edr-kenburns"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0A1615]/90 via-[#0E1F1D]/80 to-[#0E1F1D]/70" />
-        <div className="absolute -bottom-20 -right-20 w-72 h-72 rounded-full bg-[#C49A3F]/15 blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#071321]/92 via-[#0F2438]/82 to-[#092924]/75" />
+        <div className="absolute -bottom-20 -right-20 w-72 h-72 rounded-full bg-[#C9A24B]/18 blur-3xl pointer-events-none" />
 
         <div className="relative z-10">
           <button
@@ -114,7 +114,7 @@ export function AuthView({
             className="inline-flex items-center gap-2 text-xs text-[#C8DAD6] hover:text-white transition-colors mb-12 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to EDR Groups
+            Back to EDR GROUPS PVT LTD
           </button>
           <div className="mb-4">
             <EdrLogo variant="dark" />
@@ -148,7 +148,7 @@ export function AuthView({
             </div>
           </div>
           <p className="pt-3 text-[11px] font-semibold text-[#E8C675]">
-            Tirupathi, Andhra Pradesh · Call / WhatsApp: +91 91602 32405
+            Global Desk · India HQ: Tirupathi · +91 91602 32405
           </p>
         </div>
       </div>
@@ -175,7 +175,7 @@ export function AuthView({
                   <span>{initialMode === 'signup' ? 'Create Your Account' : 'Sign In to Portal'}</span>
                 </div>
                 <h1 className="font-display text-3xl font-semibold text-[#0F1D1B] mb-2.5">
-                  {initialMode === 'signup' ? 'Join EDR Groups' : 'Welcome back'}
+                  {initialMode === 'signup' ? 'Join EDR GROUPS PVT LTD' : 'Welcome back'}
                 </h1>
                 <p className="text-sm text-[#51615D] leading-relaxed mb-7">
                   Sign in securely with Google. New accounts pick Customer or Agent role on the next step.
@@ -238,7 +238,7 @@ export function AuthView({
                 )}
 
                 <p className="mt-6 text-xs text-[#51615D] leading-relaxed">
-                  All plot bookings, monthly payout schedules, and referral rewards are subject to EDR Groups
+                  All plot bookings, monthly payout schedules, and referral rewards are subject to EDR GROUPS PVT LTD
                   verification and allotment terms.
                 </p>
               </div>

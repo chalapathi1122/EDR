@@ -5,21 +5,23 @@
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Refined Private-Estate Palette (60-30-10) */
-  --color-canvas: #f4f6f5;
+  /* Summit Emblem 5-Metal Palette: Navy · Gold · Emerald · Silver · Obsidian */
+  --color-canvas: #f4f6f8;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f8faf9;
-  --color-obsidian: #0e1f1d;
-  --color-obsidian-soft: #152b28;
+  --color-surface-subtle: #f7f9fb;
+  --color-obsidian: #0c1824;
+  --color-obsidian-soft: #132638;
+  --color-navy-brand: #0f2438;
   --color-emerald-brand: #0d6b57;
   --color-emerald-brand-hover: #095243;
   --color-emerald-soft: #e9f4f1;
-  --color-gold: #c49a3f;
+  --color-gold: #c9a24b;
   --color-gold-hover: #a8812d;
   --color-gold-soft: #fbf5e6;
-  --color-hairline: #e2e8e5;
-  --color-muted: #51615d;
-  --color-ink: #0f1d1b;
+  --color-silver: #cbd5e1;
+  --color-hairline: #dce3ea;
+  --color-muted: #4e5e6e;
+  --color-ink: #0f1f2e;
 }
 
 @layer base {
@@ -70,36 +72,44 @@
   box-shadow: 0 18px 36px -18px rgba(14, 31, 29, 0.18);
 }
 
-/* Refined emerald & champagne primary actions */
+/* Refined navy-to-emerald primary actions matching the summit emblem */
 .edr-btn-primary {
-  background: linear-gradient(135deg, #0d6b57 0%, #0a5243 100%);
+  background: linear-gradient(135deg, #0f2438 0%, #0d6b57 100%);
   color: #ffffff;
-  box-shadow: 0 8px 20px -10px rgba(13, 107, 87, 0.55);
+  box-shadow: 0 8px 22px -10px rgba(15, 36, 56, 0.55);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
 }
 
 .edr-btn-primary:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 12px 26px -10px rgba(13, 107, 87, 0.65);
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.08);
+  box-shadow: 0 16px 34px -10px rgba(13, 107, 87, 0.65);
+}
+
+.edr-btn-primary:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .edr-btn-gold {
-  background: linear-gradient(135deg, #dfb457 0%, #c49a3f 100%);
-  color: #0e1f1d;
-  box-shadow: 0 8px 20px -10px rgba(196, 154, 63, 0.5);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
+  background: linear-gradient(135deg, #e5c372 0%, #c9a24b 58%, #b38932 100%);
+  color: #0b1826;
+  box-shadow: 0 8px 22px -10px rgba(201, 162, 75, 0.55);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease;
 }
 
 .edr-btn-gold:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
-  box-shadow: 0 12px 26px -10px rgba(196, 154, 63, 0.62);
+  transform: translateY(-2px) scale(1.04);
+  filter: brightness(1.06);
+  box-shadow: 0 16px 34px -10px rgba(201, 162, 75, 0.72);
 }
 
-/* Deep forest slate hero / banner surface */
+.edr-btn-gold:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Deep corporate navy, obsidian & emerald summit dark surface */
 .edr-hero-dark {
-  background: radial-gradient(110% 90% at 15% 15%, #174139 0%, #0e1f1d 52%, #0a1615 100%);
+  background: radial-gradient(115% 95% at 14% 14%, #143350 0%, #0d1d2d 50%, #092622 100%);
 }
 
 /* Subtle champagne accent shimmer text */
@@ -123,11 +133,31 @@
 .edr-marquee-track {
   display: flex;
   width: max-content;
-  animation: edr-marquee 36s linear infinite;
+  animation: edr-marquee 38s linear infinite;
+  will-change: transform;
+}
+
+.edr-marquee-slow {
+  animation-duration: 58s;
+}
+
+.edr-marquee-reverse {
+  animation-direction: reverse;
 }
 
 .edr-marquee-track:hover {
   animation-play-state: paused;
+}
+
+/* Luxury outlined display text for scrolling bands */
+.edr-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(19, 43, 66, 0.28);
+}
+
+.edr-outline-text-dark {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(232, 198, 117, 0.26);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -158,12 +188,13 @@
 }
 
 .edr-photo-zoom {
-  transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1), filter 500ms ease;
   will-change: transform;
 }
 
 .group:hover .edr-photo-zoom {
-  transform: scale(1.05);
+  transform: scale(1.11);
+  filter: brightness(1.04);
 }
 
 /* 3D Masterplan plot parcel subtle elevation transition */
@@ -258,7 +289,7 @@ input[type="range"].edr-slider::-moz-range-thumb {
   bottom: 0;
   height: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #0d6b57 0%, #c49a3f 100%);
+  background: linear-gradient(90deg, #0f2438 0%, #c9a24b 52%, #0d6b57 100%);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -275,6 +306,62 @@ input[type="range"].edr-slider::-moz-range-thumb {
     linear-gradient(to right, rgba(223, 180, 87, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(223, 180, 87, 0.06) 1px, transparent 1px);
   background-size: 56px 56px;
+}
+
+/* Light blueprint CSS grid for crisp editorial sections */
+.edr-arch-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(15, 36, 56, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 107, 87, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.edr-dot-grid {
+  background-image: radial-gradient(rgba(15, 36, 56, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Frosted glass surface for light editorial backgrounds */
+.edr-glass-light {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(246, 248, 251, 0.76) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 18px 40px -24px rgba(15, 36, 56, 0.2);
+}
+
+/* Crisp colored accent border helpers */
+.edr-border-emerald {
+  border-color: rgba(13, 107, 87, 0.28);
+}
+.edr-border-emerald:hover {
+  border-color: rgba(13, 107, 87, 0.72);
+  box-shadow: 0 24px 48px -22px rgba(13, 107, 87, 0.28);
+}
+
+.edr-border-gold {
+  border-color: rgba(196, 154, 63, 0.36);
+}
+.edr-border-gold:hover {
+  border-color: rgba(196, 154, 63, 0.85);
+  box-shadow: 0 24px 48px -22px rgba(196, 154, 63, 0.3);
+}
+
+.edr-border-navy {
+  border-color: rgba(19, 43, 66, 0.26);
+}
+.edr-border-navy:hover {
+  border-color: rgba(19, 43, 66, 0.68);
+  box-shadow: 0 24px 48px -22px rgba(19, 43, 66, 0.26);
+}
+
+.edr-border-slate {
+  border-color: rgba(100, 116, 139, 0.3);
+}
+.edr-border-slate:hover {
+  border-color: rgba(71, 85, 105, 0.7);
+  box-shadow: 0 24px 48px -22px rgba(71, 85, 105, 0.26);
 }
 
 /* Gentle 3D floating depth motion */
@@ -314,14 +401,14 @@ input[type="range"].edr-slider::-moz-range-thumb {
   will-change: transform, opacity;
 }
 
-/* Subtle metallic champagne hairline top accent on cards */
+/* Subtle metallic summit hairline top accent on cards */
 .edr-bevel-card {
   position: relative;
-  background: linear-gradient(180deg, #ffffff 0%, #fafcfb 100%);
-  border: 1px solid #dde6e2;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #d9e1e8;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 14px 36px -20px rgba(14, 31, 29, 0.2);
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 14px 36px -20px rgba(15, 36, 56, 0.2);
 }
 
 .edr-bevel-card::before {
@@ -332,17 +419,17 @@ input[type="range"].edr-slider::-moz-range-thumb {
   top: 0;
   height: 2px;
   border-radius: 0 0 999px 999px;
-  background: linear-gradient(90deg, transparent 0%, rgba(13, 107, 87, 0.6) 35%, rgba(196, 154, 63, 0.8) 65%, transparent 100%);
-  opacity: 0.7;
+  background: linear-gradient(90deg, transparent 0%, rgba(15, 36, 56, 0.75) 26%, rgba(201, 162, 75, 0.88) 52%, rgba(13, 107, 87, 0.72) 76%, transparent 100%);
+  opacity: 0.85;
 }
 
-/* Soft dark glass 3D card */
+/* Soft dark glass 3D card with silver-gold rim */
 .edr-glass-3d {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.11) 0%, rgba(15, 36, 56, 0.28) 100%);
+  border: 1px solid rgba(203, 213, 225, 0.22);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.22) inset,
-    0 32px 64px -22px rgba(4, 12, 11, 0.75);
+    0 1px 0 rgba(241, 245, 249, 0.25) inset,
+    0 32px 64px -22px rgba(4, 10, 18, 0.8);
   backdrop-filter: blur(18px);
 }
 
@@ -375,8 +462,131 @@ input[type="range"].edr-slider::-moz-range-thumb {
 }
 
 .edr-carousel-card-3d:hover {
-  transform: perspective(1200px) translateY(-6px) rotateX(1.5deg);
-  box-shadow: 0 34px 66px -22px rgba(7, 18, 17, 0.65);
+  transform: perspective(1200px) translateY(-10px) scale(1.035) rotateX(1.8deg);
+  box-shadow: 0 38px 72px -22px rgba(7, 18, 17, 0.72);
+  z-index: 20;
+}
+
+/* On-load staggered hero text placement */
+@keyframes edr-hero-place {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.edr-hero-place {
+  opacity: 0;
+  animation: edr-hero-place 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.edr-delay-1 { animation-delay: 80ms; }
+.edr-delay-2 { animation-delay: 190ms; }
+.edr-delay-3 { animation-delay: 320ms; }
+.edr-delay-4 { animation-delay: 440ms; }
+
+/* Scroll-triggered section zoom-in / zoom-out & text-placement effects */
+[data-reveal] {
+  opacity: 0;
+  transition:
+    opacity 680ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 800ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+[data-reveal="zoom-in"] {
+  transform: scale(0.91) translate3d(0, 18px, 0);
+}
+
+[data-reveal="zoom-pop"] {
+  transform: scale(0.84) translate3d(0, 22px, 0);
+}
+
+[data-reveal="zoom-out"] {
+  transform: scale(1.06);
+}
+
+[data-reveal="rise"] {
+  transform: translate3d(0, 32px, 0);
+}
+
+[data-reveal="mask-rise"] {
+  clip-path: inset(0 0 100% 0);
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 640ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 780ms cubic-bezier(0.16, 1, 0.3, 1),
+    clip-path 780ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-reveal="left"] {
+  transform: translate3d(-34px, 0, 0) scale(0.97);
+}
+
+[data-reveal="right"] {
+  transform: translate3d(34px, 0, 0) scale(0.97);
+}
+
+[data-reveal][data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+[data-reveal="mask-rise"][data-visible="true"] {
+  clip-path: inset(0 0 0% 0);
+}
+
+/* Pronounced mouse-over zoom-big effect for cards, tiles & showcase blocks */
+.edr-card-zoom {
+  position: relative;
+  z-index: 1;
+  transition:
+    transform 340ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 340ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 240ms ease;
+  will-change: transform;
+}
+
+.edr-card-zoom:hover {
+  z-index: 20;
+  transform: scale(1.055) translateY(-6px);
+  box-shadow: 0 26px 52px -20px rgba(14, 31, 29, 0.32);
+}
+
+.edr-card-zoom:active {
+  transform: scale(1.01);
+}
+
+/* Extra-bold zoom tile for mini grid cards & icons */
+.edr-tile-zoom {
+  position: relative;
+  z-index: 1;
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.edr-tile-zoom:hover {
+  z-index: 15;
+  transform: scale(1.07) translateY(-3px);
+  box-shadow: 0 18px 34px -16px rgba(4, 12, 11, 0.6);
+}
+
+/* Tactile icon pop when hovering a parent .group card */
+.edr-icon-pop {
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .edr-icon-pop {
+  transform: scale(1.18) rotate(-4deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -388,8 +598,17 @@ input[type="range"].edr-slider::-moz-range-thumb {
   .edr-float-slow,
   .edr-float-delayed,
   .edr-aurora,
-  .edr-gold-text-live {
+  .edr-gold-text-live,
+  .edr-hero-place {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    transition: none !important;
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

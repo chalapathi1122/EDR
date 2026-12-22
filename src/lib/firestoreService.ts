@@ -1076,7 +1076,7 @@ export async function submitPlotPurchase(params: {
   const plotLabel = params.plot
     ? `${params.plot.plotNumber} · ${params.plot.projectName}`
     : (params.customLabel || 'Custom Plot Allocation').trim().slice(0, 160);
-  const projectName = params.plot ? params.plot.projectName : 'EDR Groups Portfolio';
+  const projectName = params.plot ? params.plot.projectName : 'EDR GROUPS PVT LTD Portfolio';
 
   const purchaseDoc = cleanOptional({
     purchaseCode,

@@ -49,7 +49,7 @@ function AppShell() {
     return (
       <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
         <div className="text-center">
-          <p className="font-display text-2xl font-semibold text-[#0F1B1A] mb-2">EDR Groups</p>
+          <p className="font-display text-2xl font-semibold text-[#0F1B1A] mb-2">EDR GROUPS PVT LTD</p>
           <p className="text-xs text-[#4A5754]">Loading workspace...</p>
         </div>
       </div>

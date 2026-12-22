@@ -93,12 +93,12 @@ export function PurchaseModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0A1615]/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-[#E2E8E5] rounded-2xl max-w-2xl w-full my-8 max-h-[92vh] overflow-y-auto shadow-2xl">
-        <div className="flex items-start justify-between gap-4 px-7 py-5 border-b border-[#E2E8E5] sticky top-0 bg-white z-10">
+    <div className="fixed inset-0 z-50 bg-[#071321]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white border border-[#DCE3EA] rounded-2xl max-w-2xl w-full my-8 max-h-[92vh] overflow-y-auto shadow-2xl">
+        <div className="flex items-start justify-between gap-4 px-7 py-5 bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D5244] border-b-2 border-[#C9A24B] text-white sticky top-0 z-10">
           <div>
-            <p className="text-xs font-semibold text-[#0D6B57] mb-1">Plot Purchase Request</p>
-            <h2 className="font-display text-2xl font-semibold text-[#0F1D1B]">
+            <p className="text-xs font-semibold text-[#E8C675] mb-1">Plot Purchase Request</p>
+            <h2 className="font-display text-2xl font-semibold text-white">
               {plot ? `${plot.plotNumber} · ${plot.projectName}` : 'Custom Plot Allocation'}
             </h2>
           </div>
@@ -106,7 +106,7 @@ export function PurchaseModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 rounded-lg text-[#51615D] hover:bg-[#F4F6F5] hover:text-[#0F1D1B] cursor-pointer"
+            className="p-2 rounded-lg text-[#CBD5E1] hover:bg-white/15 hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -170,7 +170,7 @@ export function PurchaseModal({
 
           {/* Company Bank / UPI Details */}
           <div className="p-4 border border-[#E2E6E4] bg-[#F8F9FA] text-xs space-y-1.5">
-            <p className="font-semibold text-[#111C1A] mb-2">EDR Groups Escrow Payment Details</p>
+            <p className="font-semibold text-[#111C1A] mb-2">EDR GROUPS PVT LTD Escrow Payment Details</p>
             <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[#4A5754]">
               <p>Bank: <span className="text-[#111C1A] font-medium">{settings.bankName}</span></p>
               <p>Beneficiary: <span className="text-[#111C1A] font-medium">{settings.accountName}</span></p>

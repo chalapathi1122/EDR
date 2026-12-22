@@ -147,16 +147,16 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#8E6A1E] mb-2.5">
               <Sparkles className="w-3.5 h-3.5" />
-              Limited-Time Offer · 100% Return Scheme
+              Optional Land Promoters Program · Limited-Time Offer
             </p>
             <h2 className="font-display text-3xl lg:text-[2.6rem] font-bold tracking-tight text-[#12232B] leading-tight">
-              Monthly proposed cashback, at a glance.
+              Monthly cashback schedule, at a glance.
             </h2>
             <p className="text-[15px] text-[#536266] mt-3 leading-relaxed">
-              Pick or type any plot purchase amount from{' '}
+              One of several concepts offered by EDR GROUPS PVT LTD. For select eligible plots from{' '}
               <strong className="text-[#12232B]">₹10,000</strong> to{' '}
-              <strong className="text-[#12232B]">₹10 Crore</strong> to see your exact monthly
-              payouts and the 2% referral bonus clearly.
+              <strong className="text-[#12232B]">₹10 Crore</strong>, preview proposed monthly
+              payouts and the open 2% referral bonus below.
             </p>
           </div>
           <div className="inline-flex items-center gap-2 font-mono-num text-xs font-semibold text-[#0E6245] bg-[#EAF4EF] border border-[#C6DFD2] rounded-xl px-4 py-2.5 whitespace-nowrap shrink-0">
@@ -330,8 +330,8 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
             </div>
           </div>
 
-          {/* Right: Classic Heritage Navy-Slate Summary Card */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#12232B] text-white p-6 sm:p-8 flex flex-col justify-between shadow-[0_22px_46px_-22px_rgba(18,35,43,0.65)] border border-[#223944]">
+          {/* Right: Summit Navy–Emerald–Gold Summary Card */}
+          <div className="lg:col-span-5 rounded-2xl bg-gradient-to-br from-[#0F2438] via-[#112A3E] to-[#0B3B33] text-white p-6 sm:p-8 flex flex-col justify-between shadow-[0_22px_46px_-22px_rgba(11,24,38,0.7)] border border-[#C9A24B]/35">
             <div className="space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -406,57 +406,71 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
         </div>
 
         {/* Comparison Table Header & Filter Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
           <div>
-            <h3 className="font-display text-xl font-bold text-[#12232B]">
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-[#12232B]">
               Compare popular purchase amounts
             </h3>
-            <p className="text-xs text-[#647276] mt-0.5">
-              Click any row to load it into the calculator above.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#536266] mt-1.5">
+              <span>Click any row to load it into the calculator above.</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#3B6D8C]" aria-hidden="true" />
+                Below ₹1L
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#0D6B57]" aria-hidden="true" />
+                ₹1L – ₹10L
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#C9A852]" aria-hidden="true" />
+                Above ₹10L
+              </span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#ECEAE4] border border-[#DDD8CE] w-fit">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#EEF2F1] border border-[#D4DFDC] w-fit">
             {(
               [
-                { id: 'all', label: 'All', count: counts.all },
-                { id: 'below_1l', label: 'Below ₹1L', count: counts.below_1l },
-                { id: '1l_10l', label: '₹1L – ₹10L', count: counts['1l_10l'] },
-                { id: 'above_10l', label: 'Above ₹10L', count: counts.above_10l },
+                { id: 'all', label: 'All', count: counts.all, activeCls: 'bg-[#132B42] text-white' },
+                { id: 'below_1l', label: 'Below ₹1L', count: counts.below_1l, activeCls: 'bg-[#3B6D8C] text-white' },
+                { id: '1l_10l', label: '₹1L – ₹10L', count: counts['1l_10l'], activeCls: 'bg-[#0D6B57] text-white' },
+                { id: 'above_10l', label: 'Above ₹10L', count: counts.above_10l, activeCls: 'bg-[#B88D2F] text-white' },
               ] as const
             ).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setFilter(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                   filter === item.id
-                    ? 'bg-white text-[#12232B] font-semibold shadow-xs'
-                    : 'text-[#536266] hover:text-[#12232B]'
+                    ? `${item.activeCls} shadow-sm`
+                    : 'text-[#425459] hover:text-[#12232B] hover:bg-white/80'
                 }`}
               >
                 <span>{item.label}</span>
-                <span className="font-mono-num text-[10px] opacity-65">({item.count})</span>
+                <span className={`font-mono-num text-[10px] ${filter === item.id ? 'opacity-85' : 'opacity-60'}`}>
+                  ({item.count})
+                </span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Clean Classic Comparison Table */}
-        <div className="rounded-2xl bg-white border border-[#E3DFD7] shadow-[0_12px_32px_-22px_rgba(18,35,43,0.18)] overflow-hidden">
+        {/* Executive Gradient Header + Row-by-Row Tinted Comparison Table */}
+        <div className="rounded-2xl bg-white border border-[#C9D6D2] shadow-[0_20px_48px_-24px_rgba(15,36,56,0.28)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F2F0EA] border-b border-[#DED9CE] text-[11.5px] font-semibold uppercase tracking-wider text-[#4F5D61]">
-                  <th className="py-3.5 px-5">Purchase Amount</th>
-                  <th className="py-3.5 px-4 text-right">Monthly Payout</th>
-                  <th className="py-3.5 px-4 text-right">Final Month</th>
-                  <th className="py-3.5 px-4 text-right">Total Back (100%)</th>
-                  <th className="py-3.5 px-4 text-right">2% Referral</th>
-                  <th className="py-3.5 px-5 text-right">Schedule</th>
+                <tr className="bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D5244] border-b-2 border-[#C9A852] text-[11.5px] font-bold uppercase tracking-wider text-white">
+                  <th className="py-4 px-5">Purchase Amount</th>
+                  <th className="py-4 px-4 text-right text-[#86EFAC]">Monthly Payout</th>
+                  <th className="py-4 px-4 text-right text-[#D7E3EA]">Final Month</th>
+                  <th className="py-4 px-4 text-right text-white">Total Back (100%)</th>
+                  <th className="py-4 px-4 text-right text-[#F3D48B]">2% Referral</th>
+                  <th className="py-4 px-5 text-right text-white">Schedule</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFECE6]">
+              <tbody className="divide-y divide-[#E4EAE8]">
                 {filteredTiers.map((tier, idx) => {
                   const row = getCashbackBreakdown(
                     tier.amount,
@@ -466,45 +480,92 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                     settings.referralL1Rate
                   );
                   const isSelected = clampedAmount === tier.amount;
+                  const isBelow1L = tier.amount < 100000;
+                  const isMid = tier.amount >= 100000 && tier.amount <= 1000000;
+
+                  const stripeBg = isSelected
+                    ? 'bg-gradient-to-r from-[#E2F2EB] via-[#EFF7F4] to-[#FBF4E2] ring-1 ring-inset ring-[#0D6B57]/35'
+                    : tier.popular
+                    ? 'bg-[#FBF6E8] hover:bg-[#F5EBD0]'
+                    : isBelow1L
+                    ? idx % 2 === 0
+                      ? 'bg-[#F6F9FC] hover:bg-[#EBF2F8]'
+                      : 'bg-white hover:bg-[#EBF2F8]'
+                    : isMid
+                    ? idx % 2 === 0
+                      ? 'bg-[#F2F8F6] hover:bg-[#E4F1EC]'
+                      : 'bg-white hover:bg-[#E4F1EC]'
+                    : idx % 2 === 0
+                    ? 'bg-[#FAF7F0] hover:bg-[#F3ECDA]'
+                    : 'bg-white hover:bg-[#F3ECDA]';
+
+                  const leftAccent = isSelected
+                    ? 'border-l-4 border-l-[#0D6B57]'
+                    : isBelow1L
+                    ? 'border-l-4 border-l-[#3B6D8C]'
+                    : isMid
+                    ? 'border-l-4 border-l-[#0D6B57]'
+                    : 'border-l-4 border-l-[#C9A852]';
+
+                  const btnCls = isSelected
+                    ? 'bg-[#0D6B57] text-white border-[#0D6B57] shadow-xs'
+                    : isBelow1L
+                    ? 'border-[#B9CEDC] bg-[#EDF4F9] text-[#28536E] hover:bg-[#3B6D8C] hover:text-white hover:border-[#3B6D8C]'
+                    : isMid
+                    ? 'border-[#BBD9CE] bg-[#E8F4EF] text-[#0D6B57] hover:bg-[#0D6B57] hover:text-white hover:border-[#0D6B57]'
+                    : 'border-[#E2CC92] bg-[#FBF2DC] text-[#846218] hover:bg-[#B88D2F] hover:text-white hover:border-[#B88D2F]';
+
+                  const numBadgeCls = isBelow1L
+                    ? 'bg-[#E6EFF5] text-[#28536E]'
+                    : isMid
+                    ? 'bg-[#E3F1EC] text-[#0D6B57]'
+                    : 'bg-[#F5E9CA] text-[#846218]';
+
                   return (
                     <tr
                       key={tier.amount}
                       onClick={() => setSelectedAmount(tier.amount)}
-                      className={`cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-[#EAF4EF] ring-1 ring-inset ring-[#0E6245]/25'
-                          : idx % 2 === 1
-                          ? 'bg-[#FCFBFA] hover:bg-[#F3F2EE]'
-                          : 'bg-white hover:bg-[#F3F2EE]'
-                      }`}
+                      className={`group cursor-pointer transition-all duration-200 ${stripeBg} ${leftAccent}`}
                     >
                       <td className="py-4 px-5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-num font-bold text-[#12232B]">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span
+                            className={`font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-md ${numBadgeCls}`}
+                          >
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <span className="font-mono-num font-bold text-[#10222E] text-[15px]">
                             {formatINR(tier.amount)}
                           </span>
                           {tier.popular && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A5912] bg-[#F6E9C8] border border-[#E2C680] px-2 py-0.5 rounded-md">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E4F0E] bg-gradient-to-r from-[#F6E2A6] to-[#E9C86E] border border-[#D4AF4E] px-2 py-0.5 rounded-md shadow-xs">
                               Popular
                             </span>
                           )}
+                          {isSelected && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-white bg-[#0D6B57] px-2 py-0.5 rounded-md">
+                              Selected
+                            </span>
+                          )}
                         </div>
-                        <p className="text-xs text-[#647276] mt-0.5">
+                        <p className="text-xs text-[#59686D] mt-1 pl-8">
                           {tier.label} · {settings.coolingMonths} cooling + {settings.payoutMonths}{' '}
                           monthly
                         </p>
                       </td>
-                      <td className="py-4 px-4 text-right font-mono-num font-bold text-[#0E6245]">
+                      <td className="py-4 px-4 text-right font-mono-num font-bold text-[#0C6A4E] text-[14.5px]">
                         {formatINR(row.monthlyCashback, true)}
                       </td>
-                      <td className="py-4 px-4 text-right font-mono-num text-[#324348]">
+                      <td className="py-4 px-4 text-right font-mono-num text-[#364950]">
                         {formatINR(row.finalCashback, true)}
                       </td>
-                      <td className="py-4 px-4 text-right font-mono-num font-semibold text-[#12232B]">
+                      <td className="py-4 px-4 text-right font-mono-num font-bold text-[#132B42]">
                         {formatINR(row.totalCashback, true)}
                       </td>
-                      <td className="py-4 px-4 text-right font-mono-num font-semibold text-[#8E6A1E]">
-                        {formatINR(row.referralBonus2Pct, true)}
+                      <td className="py-4 px-4 text-right">
+                        <span className="inline-block font-mono-num font-bold text-[#8B6516] bg-[#FDF4DC]/90 border border-[#E8D090] px-2.5 py-1 rounded-lg">
+                          {formatINR(row.referralBonus2Pct, true)}
+                        </span>
                       </td>
                       <td className="py-4 px-5 text-right whitespace-nowrap">
                         <button
@@ -514,7 +575,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                             setSelectedAmount(tier.amount);
                             setDetailAmount(tier.amount);
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#C6DFD2] bg-[#EAF4EF] text-[#0E6245] hover:bg-[#0E6245] hover:text-white hover:border-[#0E6245] transition-colors cursor-pointer"
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-200 hover:scale-[1.04] cursor-pointer ${btnCls}`}
                         >
                           View schedule
                         </button>
@@ -528,10 +589,10 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
         </div>
 
         {/* Friendly Plain-English Terms Note */}
-        <div className="mt-5 rounded-xl bg-[#F2F0EA] border border-[#E3DFD7] px-4 py-3.5 flex items-start gap-3 text-xs text-[#536266] leading-relaxed">
-          <Info className="w-4 h-4 text-[#8E6A1E] shrink-0 mt-0.5" />
+        <div className="mt-5 rounded-xl bg-gradient-to-r from-[#F6F4EE] to-[#F2F6F4] border border-[#D8D3C6] border-l-4 border-l-[#C9A852] px-4 py-3.5 flex items-start gap-3 text-xs text-[#4A595E] leading-relaxed">
+          <Info className="w-4 h-4 text-[#9E7B2B] shrink-0 mt-0.5" />
           <p>
-            <strong className="text-[#12232B]">Offer note:</strong> This 100% monthly cashback plan
+            <strong className="text-[#132B42]">Offer note:</strong> This 100% monthly cashback plan
             (1 cooling month + 24 monthly payouts) is available on eligible plot purchases during the
             current limited-time offer window. Future seasons or projects may offer different
             promotional terms. The 25th month payout is adjusted by paise so your total returned
@@ -549,7 +610,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
           aria-label="25-month payout schedule"
         >
           <div className="bg-white border border-[#E3DFD7] rounded-2xl max-w-3xl w-full my-8 max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-6 py-5 bg-[#12232B] text-white flex items-start justify-between gap-4">
+            <div className="px-6 py-5 bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D5244] border-b-2 border-[#C9A24B] text-white flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs text-[#E5C16E] font-semibold mb-1">
                   25-Month Payout Schedule

@@ -3,11 +3,13 @@ import {
   ArrowRight,
   Compass,
   FileText,
+  Layers,
   MapPin,
-  Maximize2,
+  Printer,
   RotateCcw,
   RotateCw,
   Search,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -20,6 +22,8 @@ import {
   type ShowcaseProject,
 } from '../lib/catalog';
 import { formatINR, formatINRCompact, getCashbackBreakdown } from '../lib/finance';
+import { EdrLogo } from './EdrLogo';
+import { PlotSketchSVG } from './PlotSketchSVG';
 
 interface PlotMasterplan3DProps {
   selectedProjectKey: ProjectKey;
@@ -31,6 +35,7 @@ interface PlotMasterplan3DProps {
 
 type FacingFilter = 'all' | 'East' | 'North' | 'West' | 'South' | 'Corner';
 type StatusFilter = 'all' | 'available' | 'reserved' | 'sold';
+type ShapeFilter = 'all' | 'regular' | 'corner-splay' | 'cross-odd';
 
 const GRID_COLS_CLASS: Record<8 | 9 | 10, string> = {
   8: 'grid-cols-8',
@@ -54,19 +59,22 @@ export function PlotMasterplan3D({
   const [lockedPlot, setLockedPlot] = useState<MasterplanPlot>(allPlots[0]);
   const [facingFilter, setFacingFilter] = useState<FacingFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
   const [searchNum, setSearchNum] = useState('');
+  const [brochureModalPlot, setBrochureModalPlot] = useState<MasterplanPlot | null>(null);
+
+  // Default to flat Brochure Sheet for effortless customer readability; 3D Tilt is 1 click away!
+  const [viewMode, setViewMode] = useState<'flat' | '3d'>('flat');
+  const [rotateX, setRotateX] = useState(0);
+  const [rotateZ, setRotateZ] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const dragStart = useRef<{ x: number; y: number; rx: number; rz: number } | null>(null);
 
   useEffect(() => {
     setHoveredPlot(null);
     setLockedPlot(MASTERPLAN_PLOTS[selectedProjectKey][0]);
     setSearchNum('');
   }, [selectedProjectKey]);
-
-  // Smooth real-time 3D camera controls
-  const [rotateX, setRotateX] = useState(46);
-  const [rotateZ, setRotateZ] = useState(-10);
-  const [zoom, setZoom] = useState(1);
-  const dragStart = useRef<{ x: number; y: number; rx: number; rz: number } | null>(null);
 
   const activePlot =
     hoveredPlot ||
@@ -80,18 +88,35 @@ export function PlotMasterplan3D({
       available: allPlots.filter((p) => p.status === 'available').length,
       reserved: allPlots.filter((p) => p.status === 'reserved').length,
       sold: allPlots.filter((p) => p.status === 'sold').length,
+      regular: allPlots.filter((p) => p.plotShape === 'regular').length,
+      corner: allPlots.filter((p) => p.plotShape === 'corner-splay').length,
+      cross: allPlots.filter((p) => p.plotShape === 'cross-odd').length,
     };
   }, [allPlots]);
+
+  const hasActiveFilter =
+    searchNum.trim() !== '' ||
+    facingFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    shapeFilter !== 'all';
 
   const matchesFilter = (plot: MasterplanPlot) => {
     const q = searchNum.trim();
     if (q && plot.displayCode !== q && !plot.displayCode.startsWith(q)) return false;
     if (statusFilter !== 'all' && plot.status !== statusFilter) return false;
+    if (shapeFilter !== 'all' && plot.plotShape !== shapeFilter) return false;
     if (facingFilter === 'Corner' && !plot.corner) return false;
     if (facingFilter !== 'all' && facingFilter !== 'Corner' && !plot.facing.includes(facingFilter)) {
       return false;
     }
     return true;
+  };
+
+  const resetFilters = () => {
+    setFacingFilter('all');
+    setStatusFilter('all');
+    setShapeFilter('all');
+    setSearchNum('');
   };
 
   const blockA = allPlots.filter((p) => p.block === 'Block A');
@@ -103,18 +128,31 @@ export function PlotMasterplan3D({
     onChangeProject(key);
     setHoveredPlot(null);
     setLockedPlot(MASTERPLAN_PLOTS[key][0]);
-    setSearchNum('');
+    resetFilters();
   };
 
   const handleSearch = (val: string) => {
-    setSearchNum(val.replace(/[^0-9]/g, ''));
-    const exact = allPlots.find((p) => p.displayCode === val.trim());
+    const cleaned = val.replace(/[^0-9]/g, '');
+    setSearchNum(cleaned);
+    const exact = allPlots.find((p) => p.displayCode === cleaned);
     if (exact) {
       setLockedPlot(exact);
     }
   };
 
+  const switchViewMode = (mode: 'flat' | '3d') => {
+    setViewMode(mode);
+    if (mode === 'flat') {
+      setRotateX(0);
+      setRotateZ(0);
+    } else {
+      setRotateX(42);
+      setRotateZ(-8);
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (viewMode !== '3d') return;
     if ((e.target as HTMLElement).closest('button[data-plot-cell="true"]')) return;
     dragStart.current = { x: e.clientX, y: e.clientY, rx: rotateX, rz: rotateZ };
   };
@@ -123,8 +161,8 @@ export function PlotMasterplan3D({
     if (!dragStart.current) return;
     const dx = e.clientX - dragStart.current.x;
     const dy = e.clientY - dragStart.current.y;
-    setRotateZ(Math.max(-40, Math.min(40, dragStart.current.rz + dx * 0.16)));
-    setRotateX(Math.max(0, Math.min(62, dragStart.current.rx - dy * 0.16)));
+    setRotateZ(Math.max(-38, Math.min(38, dragStart.current.rz + dx * 0.16)));
+    setRotateX(Math.max(0, Math.min(60, dragStart.current.rx - dy * 0.16)));
   };
 
   const handlePointerUp = () => {
@@ -132,27 +170,31 @@ export function PlotMasterplan3D({
   };
 
   const getTileClasses = (plot: MasterplanPlot, dim: boolean) => {
-    if (dim) return 'bg-[#152523] border-2 border-[#233936] text-[#4C6561] opacity-30';
+    if (dim) return 'bg-[#112232] border border-[#22384C] text-[#4B6175] opacity-30';
     if (plot.status === 'sold') {
-      return 'bg-[#DC2626] border-2 border-[#7F1D1D] text-white shadow-inner';
+      return 'bg-[#B91C1C] border border-[#FCA5A5]/45 text-white';
     }
     if (plot.status === 'reserved') {
-      return 'bg-[#D97706] border-2 border-[#78350F] text-white shadow-sm';
+      return 'bg-[#D97706] border border-[#FDE68A]/55 text-white';
     }
-    return plot.corner
-      ? 'bg-[#0D9488] border-2 border-[#FDE047] text-white shadow-sm'
-      : 'bg-[#059669] border-2 border-[#064E3B] text-white shadow-sm';
+    if (plot.plotShape === 'cross-odd') {
+      return 'bg-[#0369A1] border-2 border-[#7DD3FC] text-white shadow-sm';
+    }
+    if (plot.plotShape === 'corner-splay') {
+      return 'bg-[#0F766E] border-2 border-[#FDE047] text-white shadow-sm';
+    }
+    return 'bg-[#059669] border border-[#6EE7B7]/45 text-white shadow-sm';
   };
 
   const renderBlock = (title: string, plots: MasterplanPlot[]) => (
-    <div className="bg-[#152825] border border-[#C49A3F]/25 rounded-xl p-2.5">
-      <div className="flex items-center justify-between text-[9px] font-mono-num text-[#E8C675] mb-1.5 px-1">
-        <span className="truncate pr-2">{title.toUpperCase()}</span>
-        <span className="opacity-75 shrink-0">
+    <div className="bg-[#0F2438] border border-[#C9A24B]/30 rounded-xl p-2.5">
+      <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#E8C675] mb-2 px-1">
+        <span className="font-bold truncate pr-2">{title.toUpperCase()}</span>
+        <span className="text-[#CBD5E1] shrink-0">
           #{plots[0].plotNumber}–#{plots[plots.length - 1].plotNumber}
         </span>
       </div>
-      <div className={`grid ${GRID_COLS_CLASS[blueprint.colsPerBlock]} gap-1`}>
+      <div className={`grid ${GRID_COLS_CLASS[blueprint.colsPerBlock]} gap-1.5`}>
         {plots.map((plot) => {
           const matched = matchesFilter(plot);
           const isActive = activePlot.id === plot.id;
@@ -166,15 +208,26 @@ export function PlotMasterplan3D({
               onMouseLeave={() => setHoveredPlot(null)}
               onFocus={() => setHoveredPlot(plot)}
               onClick={() => setLockedPlot(plot)}
-              className={`edr-plot-tile relative rounded-md h-10 flex flex-col items-center justify-center leading-none cursor-pointer transition-all ${getTileClasses(
+              className={`edr-plot-tile relative rounded-lg h-12 flex flex-col items-center justify-center leading-none cursor-pointer transition-all px-0.5 ${getTileClasses(
                 plot,
                 !matched
-              )} ${isActive ? 'ring-2 ring-white ring-offset-1 ring-offset-[#132623] z-30 scale-110' : 'z-10'}`}
-              title={`Plot ${plot.plotNumber} · ${plot.facing} · ${plot.widthFt}×${plot.depthFt}ft · ${formatINR(plot.pricePerSqFt)}/sft · ${formatINR(plot.totalCost)}`}
-              aria-label={`Plot ${plot.plotNumber}, ${plot.facing}, ${plot.areaSqFt} sq.ft, ${formatINR(plot.totalCost)}`}
+              )} ${
+                isActive
+                  ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0F2438] z-30 scale-110'
+                  : 'z-10'
+              }`}
+              title={`Plot #${plot.plotNumber} (${plot.shapeLabel}) · ${plot.facing} · N:${plot.sideNorthFt}' S:${plot.sideSouthFt}' E:${plot.sideEastFt}' W:${plot.sideWestFt}' · ${formatINR(plot.totalCost)}`}
+              aria-label={`Plot ${plot.plotNumber}, ${plot.shapeLabel}, ${plot.facing}, ${plot.areaSqFt} sq.ft, ${formatINR(plot.totalCost)}`}
             >
-              <span className="font-mono-num text-[10.5px] font-bold tracking-tight">{plot.plotNumber}</span>
-              <span className="text-[7px] font-bold opacity-95 mt-0.5">{plot.facingShort}</span>
+              <div className="flex items-center gap-0.5">
+                <span className="font-mono-num text-[11px] font-extrabold tracking-tight">
+                  {plot.plotNumber}
+                </span>
+                <span className="text-[7px] font-bold text-[#FDE68A]">{plot.facingShort}</span>
+              </div>
+              <span className="text-[6.8px] font-mono-num font-semibold opacity-95 mt-1 tracking-tighter">
+                {plot.plotShape === 'cross-odd' ? '◈ CROSS' : plot.dimensionsShort}
+              </span>
             </button>
           );
         })}
@@ -183,33 +236,53 @@ export function PlotMasterplan3D({
   );
 
   return (
-    <section id="masterplan-3d" className="py-20 lg:py-24 bg-[#0E1F1D] text-white overflow-hidden">
+    <section
+      id="masterplan-3d"
+      className="py-16 lg:py-20 bg-gradient-to-b from-[#0B1826] via-[#0E2031] to-[#0A2220] text-white overflow-hidden"
+    >
       <div className="max-w-7xl mx-auto px-6">
+        {/* Clean Customer-First Heading */}
         <div className="flex flex-col gap-5 mb-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#E8C675] mb-2">
-                Bespoke 3D Brochure · {project.name} · {stats.total} Plots
+                Interactive Layout Brochure · {project.name} · {stats.total} Plots
               </p>
               <h2 className="font-display text-3xl lg:text-4xl font-bold tracking-tight text-white">
-                Explore plots #1 to #{stats.total} with live facing &amp; pricing
+                Check exact plot measurements, shapes &amp; pricing
               </h2>
+              <p className="text-sm text-[#CBD5E1] mt-2 max-w-2xl">
+                Tap any plot to view its 4-side survey sketch (including{' '}
+                <strong className="text-[#7DD3FC]">Cross / Odd-Bit</strong> and{' '}
+                <strong className="text-[#FDE047]">Corner Splay</strong> dimensions), road frontage,
+                and transparent price calculation.
+              </p>
             </div>
 
-            {onOpenProjectDetails && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onOpenProjectDetails && (
+                <button
+                  type="button"
+                  onClick={() => onOpenProjectDetails(project)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-[#CBD5E1]/25 text-white transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#E8C675]" />
+                  Project Overview
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onOpenProjectDetails(project)}
-                className="inline-flex items-center gap-2 self-start lg:self-auto px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => setBrochureModalPlot(activePlot)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold edr-btn-gold cursor-pointer whitespace-nowrap"
               >
-                <FileText className="w-3.5 h-3.5 text-[#E8C675]" />
-                Full {project.name.replace('EDR ', '')} Details
+                <Printer className="w-3.5 h-3.5" />
+                Printable Plot Sheet
               </button>
-            )}
+            </div>
           </div>
 
-          {/* All 6 Project-Specific Brochure Switcher Tabs */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl bg-white/[0.06] border border-white/12">
+          {/* All 6 Project Tabs */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl bg-white/[0.06] border border-[#CBD5E1]/15">
             {SHOWCASE_PROJECTS.map((proj) => {
               const bp = PROJECT_BLUEPRINT[proj.map3DKey];
               const isSelected = selectedProjectKey === proj.map3DKey;
@@ -220,8 +293,8 @@ export function PlotMasterplan3D({
                   onClick={() => handleProjectSwitch(proj.map3DKey)}
                   className={`px-3.5 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 ${
                     isSelected
-                      ? 'bg-[#0D6B57] text-white shadow-md ring-1 ring-[#6EE7B7]/35'
-                      : 'text-[#C2D4D0] hover:text-white hover:bg-white/[0.08]'
+                      ? 'bg-gradient-to-r from-[#0D6B57] to-[#0F766E] text-white shadow-md ring-1 ring-[#6EE7B7]/40'
+                      : 'text-[#CBD5E1] hover:text-white hover:bg-white/[0.08]'
                   }`}
                 >
                   <span>{proj.name.replace('EDR ', '')}</span>
@@ -238,8 +311,8 @@ export function PlotMasterplan3D({
           </div>
         </div>
 
-        {/* Active Project Brochure Context Bar */}
-        <div className="mb-4 rounded-2xl bg-[#112422] border border-white/12 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+        {/* Active Project Quick Facts Strip */}
+        <div className="mb-4 rounded-2xl bg-[#0F2438]/90 border border-[#CBD5E1]/15 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
               src={project.image}
@@ -249,203 +322,264 @@ export function PlotMasterplan3D({
             />
             <div className="min-w-0">
               <p className="text-sm font-bold text-white truncate">{project.name}</p>
-              <p className="text-xs text-[#9DB6B0] truncate">
+              <p className="text-xs text-[#94A3B8] truncate">
                 {project.location} · {project.approval}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs">
             <div>
-              <p className="text-[10px] text-[#8FA8A2]">Layout Grid</p>
+              <p className="text-[10px] text-[#94A3B8]">Plot Mix</p>
               <p className="font-mono-num font-semibold text-white">
-                4 Zones · {blueprint.colsPerBlock}×{blueprint.rowsPerBlock} Plots/Zone
+                {stats.regular} Regular · {stats.corner} Corner ·{' '}
+                <span className="text-[#7DD3FC]">{stats.cross} Cross</span>
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-[#8FA8A2]">Guide Rate</p>
+              <p className="text-[10px] text-[#94A3B8]">Guide Rate</p>
               <p className="font-mono-num font-semibold text-[#F0D284]">
                 {project.pricePerSqFtRange}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-[#8FA8A2]">Extent</p>
+              <p className="text-[10px] text-[#94A3B8]">Extent</p>
               <p className="font-semibold text-white">{project.totalAcres}</p>
             </div>
           </div>
         </div>
 
-        {/* Search & Filter Toolbar */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white/[0.05] border border-white/12 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#8FA8A2] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchNum}
-                onChange={(e) => handleSearch(e.target.value)}
-                placeholder={`Find Plot # (1–${stats.total})`}
-                className="pl-8 pr-3 py-1.5 w-44 text-xs font-mono-num rounded-lg bg-[#0A1615] border border-white/15 text-white placeholder:text-[#7F9A94] focus:border-[#DFB457] focus:outline-none"
-              />
+        {/* Easy-to-Use Filter Bar (Search + Shape + Facing + Status) */}
+        <div className="mb-5 rounded-2xl bg-white/[0.05] border border-[#CBD5E1]/15 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchNum}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  placeholder={`Plot # (1–${stats.total})`}
+                  className="pl-8 pr-3 py-1.5 w-36 text-xs font-mono-num rounded-lg bg-[#08131E] border border-[#CBD5E1]/20 text-white placeholder:text-[#7F97A8] focus:border-[#DFB457] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {([
+                  { id: 'all', label: 'All Shapes' },
+                  { id: 'regular', label: `Regular (${stats.regular})` },
+                  { id: 'corner-splay', label: `Corner Splay (${stats.corner})` },
+                  { id: 'cross-odd', label: `◈ Cross / Odd (${stats.cross})` },
+                ] as { id: ShapeFilter; label: string }[]).map((sh) => (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    onClick={() => setShapeFilter(sh.id)}
+                    className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-lg cursor-pointer transition-colors ${
+                      shapeFilter === sh.id
+                        ? sh.id === 'cross-odd'
+                          ? 'bg-[#0284C7] text-white'
+                          : sh.id === 'corner-splay'
+                          ? 'bg-[#0F766E] text-white ring-1 ring-[#FDE047]'
+                          : 'bg-[#DFB457] text-[#0B1726]'
+                        : 'bg-white/[0.06] text-[#CBD5E1] hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    {sh.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[11px] font-semibold text-[#E8C675] hover:underline cursor-pointer"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/10">
             <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] mr-1">
+                Facing:
+              </span>
               {(['all', 'East', 'North', 'West', 'South', 'Corner'] as FacingFilter[]).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setFacingFilter(f)}
-                  className={`px-2.5 py-1.5 text-[11px] font-medium rounded-lg cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-lg cursor-pointer transition-colors ${
                     facingFilter === f
-                      ? 'bg-[#DFB457] text-[#0E1F1D]'
-                      : 'bg-white/[0.06] text-[#C2D4D0] hover:bg-white/[0.12]'
+                      ? 'bg-[#E8C675] text-[#0B1726] font-semibold'
+                      : 'bg-white/[0.05] text-[#CBD5E1] hover:bg-white/[0.12]'
                   }`}
                 >
-                  {f === 'all' ? 'All Facing' : f}
+                  {f === 'all' ? 'Any' : f}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] mr-1">
+                Status:
+              </span>
+              {(['all', 'available', 'reserved', 'sold'] as StatusFilter[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-2.5 py-1 text-[11px] rounded-lg capitalize cursor-pointer transition-colors ${
+                    statusFilter === st
+                      ? 'bg-[#0D6B57] text-white font-semibold'
+                      : 'bg-white/[0.05] text-[#CBD5E1] hover:bg-white/[0.12]'
+                  }`}
+                >
+                  {st}
                 </button>
               ))}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {(['all', 'available', 'reserved', 'sold'] as StatusFilter[]).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1.5 text-[11px] rounded-lg capitalize cursor-pointer transition-colors ${
-                  statusFilter === st
-                    ? 'bg-[#0D6B57] text-white'
-                    : 'bg-white/[0.06] text-[#C2D4D0] hover:bg-white/[0.12]'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
         </div>
 
+        {/* Main Brochure Layout Grid + Selected Plot Surveyor Inspector */}
         <div className="grid lg:grid-cols-12 gap-6 items-start">
-          {/* Interactive 3D Brochure Stage */}
-          <div className="lg:col-span-8 rounded-2xl bg-[#112422] border border-white/12 overflow-hidden flex flex-col">
-            {/* Camera Controls */}
+          {/* Left: Interactive Layout Sheet */}
+          <div className="lg:col-span-8 rounded-2xl bg-[#0D1E2E] border border-[#CBD5E1]/18 overflow-hidden flex flex-col">
+            {/* Toolbar: View Switcher (Brochure Sheet vs 3D Tilt) + Zoom */}
             <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-3 text-[#C7D4D1]">
-                <Compass className="w-3.5 h-3.5 text-[#F6C85F]" />
-                <span>
-                  {project.name} · <strong className="text-[#34D399]">{stats.available}</strong> Open ·{' '}
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl bg-[#08131E] border border-white/10 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => switchViewMode('flat')}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                      viewMode === 'flat'
+                        ? 'bg-[#DFB457] text-[#0B1726]'
+                        : 'text-[#CBD5E1] hover:text-white'
+                    }`}
+                  >
+                    Brochure Sheet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchViewMode('3d')}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                      viewMode === '3d'
+                        ? 'bg-[#0D6B57] text-white'
+                        : 'text-[#CBD5E1] hover:text-white'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    3D Tilt
+                  </button>
+                </div>
+
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[#CBD5E1] pl-2">
+                  <Compass className="w-3.5 h-3.5 text-[#F6C85F]" />
+                  <strong className="text-[#34D399]">{stats.available}</strong> Open ·{' '}
                   <strong className="text-[#FBBF24]">{stats.reserved}</strong> Held ·{' '}
                   <strong className="text-[#F87171]">{stats.sold}</strong> Sold
                 </span>
               </div>
+
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.1).toFixed(2))))}
+                  onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(2))))}
                   aria-label="Zoom out"
                   className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="font-mono-num text-[11px] text-[#C7D4D1] w-10 text-center">
+                <span className="font-mono-num text-[11px] text-[#CBD5E1] w-10 text-center">
                   {Math.round(zoom * 100)}%
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))))}
+                  onClick={() => setZoom((z) => Math.min(1.35, Number((z + 0.1).toFixed(2))))}
                   aria-label="Zoom in"
                   className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setRotateZ((r) => Math.max(-40, r - 10))}
-                  aria-label="Rotate left"
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRotateZ((r) => Math.min(40, r + 10))}
-                  aria-label="Rotate right"
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (rotateX > 10) {
-                      setRotateX(0);
-                      setRotateZ(0);
-                    } else {
-                      setRotateX(46);
-                      setRotateZ(-10);
-                      setZoom(1);
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <Maximize2 className="w-3 h-3" />
-                  {rotateX > 10 ? 'Top Plan' : '3D Tilt'}
-                </button>
+                {viewMode === '3d' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setRotateZ((r) => Math.max(-38, r - 10))}
+                      aria-label="Rotate left"
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRotateZ((r) => Math.min(38, r + 10))}
+                      aria-label="Rotate right"
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Drag-to-orbit 3D Masterplan Sheet */}
+            {/* Layout Canvas */}
             <div
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerLeave={handlePointerUp}
-              className="edr-plot-3d-stage relative py-12 px-4 sm:px-6 overflow-x-auto min-h-[500px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+              className={`edr-plot-3d-stage relative py-8 px-4 sm:px-5 overflow-x-auto min-h-[520px] flex items-center justify-center ${
+                viewMode === '3d' ? 'cursor-grab active:cursor-grabbing' : ''
+              }`}
             >
-              {/* Floating live hover readout pinned crisply at top of stage (zero clipping!) */}
+              {/* Floating quick readout bar on hover */}
               {hoveredPlot && (
-                <div className="pointer-events-none hidden sm:flex absolute top-3 left-1/2 -translate-x-1/2 z-40 items-center gap-4 rounded-xl bg-[#0E1F1D]/95 border border-[#DFB457]/70 px-4 py-2 shadow-2xl text-xs whitespace-nowrap">
+                <div className="pointer-events-none hidden sm:flex absolute top-2.5 left-1/2 -translate-x-1/2 z-40 items-center gap-3 rounded-xl bg-[#08131E]/95 border border-[#DFB457]/75 px-4 py-1.5 shadow-2xl text-[11px] whitespace-nowrap">
                   <span className="font-mono-num font-bold text-[#E8C675]">
                     Plot #{hoveredPlot.plotNumber}
                   </span>
-                  <span className="text-[#C7D4D1]">{hoveredPlot.facing}</span>
+                  <span className="text-[#7DD3FC] font-semibold">{hoveredPlot.shapeLabel}</span>
                   <span className="font-mono-num text-white">
-                    {hoveredPlot.widthFt}×{hoveredPlot.depthFt} ft ({hoveredPlot.areaSqYds} sq.yds)
+                    N:{hoveredPlot.sideNorthFt}&apos; S:{hoveredPlot.sideSouthFt}&apos; E:{hoveredPlot.sideEastFt}&apos; W:{hoveredPlot.sideWestFt}&apos;
                   </span>
-                  <span className="font-mono-num text-[#72D6BE]">
-                    {formatINR(hoveredPlot.pricePerSqFt)}/sft
-                  </span>
-                  <span className="font-mono-num font-semibold text-white">
+                  <span className="font-mono-num font-bold text-[#6EE7B7]">
                     {formatINR(hoveredPlot.totalCost)}
                   </span>
                 </div>
               )}
 
               <div
-                className="edr-plot-3d-board w-full min-w-[680px] max-w-[820px] rounded-2xl bg-[#132623] border border-[#C49A3F]/45 p-4 shadow-[0_36px_80px_-15px_rgba(0,0,0,0.75)]"
+                className="edr-plot-3d-board w-full min-w-[700px] max-w-[850px] rounded-2xl bg-[#0E2133] border border-[#C9A24B]/45 p-4 shadow-[0_32px_72px_-16px_rgba(0,0,0,0.75)]"
                 style={{
                   transform: `scale(${zoom}) rotateX(${rotateX}deg) rotateZ(${rotateZ}deg)`,
                 }}
               >
                 {/* Top Highway Strip */}
-                <div className="flex items-center justify-between text-[9px] font-mono-num text-[#E8C675] rounded-lg bg-[#0A1615] px-3 py-1.5 border border-[#C49A3F]/25 mb-3 gap-2">
+                <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#E8C675] rounded-lg bg-[#08131E] px-3 py-1.5 border border-[#C9A24B]/30 mb-3 gap-2">
                   <span>N ↑ · {blueprint.highwayLabel}</span>
                   <span className="truncate">{blueprint.approval.toUpperCase()}</span>
                   <span className="shrink-0">{stats.total} PLOTS</span>
                 </div>
 
-                {/* Upper Sector: Block A + Vertical Spine + Block B */}
+                {/* Upper Sector */}
                 <div className="grid grid-cols-[1fr_28px_1fr] gap-2 items-stretch">
                   {renderBlock(blueprint.blockNames[0], blockA)}
-                  <div className="rounded-lg bg-[#0A1615] border-x border-dashed border-[#C49A3F]/35 flex items-center justify-center">
-                    <span className="text-[7px] font-mono-num tracking-widest text-[#9DB0AB] [writing-mode:vertical-rl] rotate-180">
+                  <div className="rounded-lg bg-[#08131E] border-x border-dashed border-[#C9A24B]/35 flex items-center justify-center">
+                    <span className="text-[7px] font-mono-num tracking-widest text-[#94A3B8] [writing-mode:vertical-rl] rotate-180">
                       {blueprint.roadSpineLabel}
                     </span>
                   </div>
                   {renderBlock(blueprint.blockNames[1], blockB)}
                 </div>
 
-                {/* Grand Central Boulevard + Project-Specific Amenity Centerpiece */}
-                <div className="my-2.5 grid grid-cols-[1fr_2.2fr_1fr] gap-2 items-center rounded-lg bg-[#0A1615] border-y border-dashed border-[#C49A3F]/45 px-3 py-2.5">
+                {/* Central Boulevard & Park */}
+                <div className="my-2.5 grid grid-cols-[1fr_2.2fr_1fr] gap-2 items-center rounded-lg bg-[#08131E] border-y border-dashed border-[#C9A24B]/45 px-3 py-2.5">
                   <div className="text-[9px] font-mono-num text-[#E8C675] truncate">
                     {blueprint.gateLabel}
                   </div>
@@ -454,16 +588,16 @@ export function PlotMasterplan3D({
                   >
                     {blueprint.centerpieceLabel}
                   </div>
-                  <div className="text-right text-[9px] font-mono-num text-[#9DB0AB] truncate">
+                  <div className="text-right text-[9px] font-mono-num text-[#94A3B8] truncate">
                     {blueprint.boulevardLabel}
                   </div>
                 </div>
 
-                {/* Lower Sector: Block C + Vertical Spine + Block D */}
+                {/* Lower Sector */}
                 <div className="grid grid-cols-[1fr_28px_1fr] gap-2 items-stretch">
                   {renderBlock(blueprint.blockNames[2], blockC)}
-                  <div className="rounded-lg bg-[#0A1615] border-x border-dashed border-[#C49A3F]/35 flex items-center justify-center">
-                    <span className="text-[7px] font-mono-num tracking-widest text-[#9DB0AB] [writing-mode:vertical-rl] rotate-180">
+                  <div className="rounded-lg bg-[#08131E] border-x border-dashed border-[#C9A24B]/35 flex items-center justify-center">
+                    <span className="text-[7px] font-mono-num tracking-widest text-[#94A3B8] [writing-mode:vertical-rl] rotate-180">
                       {blueprint.roadSpineLabel}
                     </span>
                   </div>
@@ -472,137 +606,304 @@ export function PlotMasterplan3D({
               </div>
             </div>
 
-            {/* Brochure Legend */}
-            <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs text-[#C7D4D1]">
-              <div className="flex flex-wrap items-center gap-5 font-medium text-white">
-                <span className="inline-flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-sm bg-[#059669] border-2 border-[#064E3B]" /> Available
+            {/* Clear Brochure Legend */}
+            <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs text-[#CBD5E1]">
+              <div className="flex flex-wrap items-center gap-4 font-medium text-white">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#059669] border border-[#6EE7B7]/60" />
+                  Regular
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-sm bg-[#0D9488] border-2 border-[#FDE047]" /> Corner Open
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#0F766E] border-2 border-[#FDE047]" />
+                  Corner Splay
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-sm bg-[#D97706] border-2 border-[#78350F]" /> Reserved
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#0369A1] border-2 border-[#7DD3FC]" />
+                  Cross / Odd-Bit
                 </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-sm bg-[#DC2626] border-2 border-[#7F1D1D]" /> Sold
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#D97706]" />
+                  Reserved
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3.5 h-3.5 rounded-sm bg-[#B91C1C]" />
+                  Sold
                 </span>
               </div>
-              <span className="text-[11px] text-[#9DB0AB]">
-                Drag canvas to tilt · Hover plot # for specs · Click to lock
+              <span className="text-[11px] text-[#94A3B8]">
+                {viewMode === '3d' ? 'Drag to tilt · ' : ''}Click any plot to lock details
               </span>
             </div>
           </div>
 
-          {/* Live Plot Inspector Card */}
-          <div className="lg:col-span-4 rounded-2xl bg-white text-[#0F1D1B] border border-[#E2E8E5] p-6 space-y-5 shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8E5] pb-4">
+          {/* Right: Customer-Friendly Brochure Plot Inspector with 4-Side Survey Diagram */}
+          <div className="lg:col-span-4 rounded-2xl bg-white text-[#0F2438] border border-[#D4DEE6] p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
               <div>
-                <p className="text-xs text-[#0D6B57] font-semibold mb-1">
-                  {hoveredPlot ? 'Live Mouseover Spec' : 'Selected Plot Brochure'}
+                <p className="text-[11px] text-[#0D6B57] font-semibold uppercase tracking-wide">
+                  {hoveredPlot ? 'Live Hover Preview' : 'Selected Plot Brochure'}
                 </p>
-                <h3 className="font-display text-3xl font-semibold text-[#0F1D1B]">
-                  Plot #{activePlot.plotNumber}
-                </h3>
-                <p className="inline-flex items-center gap-1.5 text-xs text-[#51615D] mt-1">
+                <div className="flex items-center gap-2 mt-0.5">
+                  <h3 className="font-display text-3xl font-bold text-[#0F2438]">
+                    Plot #{activePlot.plotNumber}
+                  </h3>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                      activePlot.plotShape === 'cross-odd'
+                        ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC]'
+                        : activePlot.plotShape === 'corner-splay'
+                        ? 'bg-[#CCFBF1] text-[#0F766E] border border-[#5EEAD4]'
+                        : 'bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]'
+                    }`}
+                  >
+                    {activePlot.shapeLabel}
+                  </span>
+                </div>
+                <p className="inline-flex items-center gap-1 text-xs text-[#4E5E6E] mt-1">
                   <MapPin className="w-3.5 h-3.5 text-[#0D6B57] shrink-0" />
                   {activePlot.location}
                 </p>
               </div>
               <span
-                className={`text-xs font-bold capitalize px-3 py-1 rounded-lg border-2 ${
+                className={`text-[11px] font-bold capitalize px-2.5 py-1 rounded-lg border shrink-0 ${
                   activePlot.status === 'available'
                     ? 'text-white border-[#064E3B] bg-[#059669]'
                     : activePlot.status === 'reserved'
                     ? 'text-white border-[#78350F] bg-[#D97706]'
-                    : 'text-white border-[#7F1D1D] bg-[#DC2626]'
+                    : 'text-white border-[#7F1D1D] bg-[#B91C1C]'
                 }`}
               >
                 {activePlot.status}
               </span>
             </div>
 
-            <dl className="space-y-3 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#51615D]">Facing</dt>
-                <dd className="font-semibold text-[#0D6B57]">{activePlot.facing}</dd>
+            {/* Live Architectural 4-Side Survey Sketch */}
+            <PlotSketchSVG plot={activePlot} compact />
+
+            {/* 4-Side Measurements Grid */}
+            <div className="grid grid-cols-4 gap-1.5 text-center text-xs">
+              <div className="rounded-lg bg-[#F4F6F8] border border-[#DCE3EA] py-1.5 px-1">
+                <p className="text-[9.5px] font-semibold text-[#64748B]">North</p>
+                <p className="font-mono-num font-bold text-[#0F2438]">{activePlot.sideNorthFt}&apos;</p>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#51615D]">Measurements</dt>
-                <dd className="font-mono-num font-medium">
-                  {activePlot.widthFt} ft × {activePlot.depthFt} ft
+              <div className="rounded-lg bg-[#F4F6F8] border border-[#DCE3EA] py-1.5 px-1">
+                <p className="text-[9.5px] font-semibold text-[#64748B]">South</p>
+                <p className="font-mono-num font-bold text-[#0F2438]">{activePlot.sideSouthFt}&apos;</p>
+              </div>
+              <div className="rounded-lg bg-[#F4F6F8] border border-[#DCE3EA] py-1.5 px-1">
+                <p className="text-[9.5px] font-semibold text-[#64748B]">East</p>
+                <p className="font-mono-num font-bold text-[#0F2438]">{activePlot.sideEastFt}&apos;</p>
+              </div>
+              <div className="rounded-lg bg-[#F4F6F8] border border-[#DCE3EA] py-1.5 px-1">
+                <p className="text-[9.5px] font-semibold text-[#64748B]">West</p>
+                <p className="font-mono-num font-bold text-[#0F2438]">{activePlot.sideWestFt}&apos;</p>
+              </div>
+            </div>
+
+            {/* Exact Surveyor Area & Honest Cost Calculation */}
+            <dl className="space-y-2 text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#4E5E6E]">Facing &amp; Road</dt>
+                <dd className="font-semibold text-[#0D6B57] text-right">
+                  {activePlot.facing} · {activePlot.roadWidth}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#51615D]">Total Area</dt>
-                <dd className="font-mono-num font-medium">
-                  {activePlot.areaSqFt.toLocaleString('en-IN')} sft ({activePlot.areaSqYds} sq.yds)
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#4E5E6E]">Net Area</dt>
+                <dd className="font-mono-num font-semibold text-[#0F2438] text-right">
+                  {activePlot.areaSqFt.toLocaleString('en-IN')} sft · {activePlot.areaSqYds} sq.yds
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#51615D]">Price per Sq.Ft</dt>
-                <dd className="font-mono-num font-medium">
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#4E5E6E]">Land Measure (Cents)</dt>
+                <dd className="font-mono-num font-medium text-[#475569]">
+                  {activePlot.areaCents} cents
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#4E5E6E]">Rate per Sq.Ft</dt>
+                <dd className="font-mono-num font-semibold text-[#0F2438]">
                   {formatINR(activePlot.pricePerSqFt)} / sft
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#51615D]">Road &amp; Approval</dt>
-                <dd className="text-right font-medium">
-                  {activePlot.roadWidth} · {activePlot.approval}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-4 pt-3 border-t border-[#E2E8E5]">
-                <dt className="font-semibold text-[#0F1D1B]">Total Plot Cost</dt>
-                <dd className="font-mono-num text-lg font-bold text-[#0F1D1B]">
+              <div className="flex justify-between items-baseline gap-3 pt-2.5 border-t border-[#E2E8F0]">
+                <div>
+                  <dt className="font-bold text-sm text-[#0F2438]">Total Plot Cost</dt>
+                  <p className="text-[10px] text-[#64748B] font-mono-num">
+                    {activePlot.areaSqFt.toLocaleString('en-IN')} × {formatINR(activePlot.pricePerSqFt)}
+                  </p>
+                </div>
+                <dd className="font-mono-num text-xl font-extrabold text-[#0F2438]">
                   {formatINR(activePlot.totalCost)}
                 </dd>
               </div>
             </dl>
 
-            <div className="rounded-xl p-4 bg-[#F4F6F5] space-y-2 text-xs">
+            {/* Optional Limited-Time Cashback Preview */}
+            <div className="rounded-xl p-3 bg-gradient-to-br from-[#F4F7FA] to-[#ECF5F2] border border-[#CBD9D5] space-y-1.5 text-[11.5px]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#0D6B57]">
+                Optional 100% Return Plan (Limited-Time Offer)
+              </p>
               <div className="flex justify-between">
-                <span className="text-[#51615D]">Monthly Cashback (×24)</span>
-                <span className="font-mono-num font-semibold text-[#0D6B57]">
+                <span className="text-[#4E5E6E]">Monthly Payout (×24)</span>
+                <span className="font-mono-num font-bold text-[#0D6B57]">
                   {formatINR(cashback.monthlyCashback, true)}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#51615D]">Final 24th Payment</span>
-                <span className="font-mono-num font-medium text-[#0F1D1B]">
-                  {formatINR(cashback.finalCashback, true)}
-                </span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-[#DCE5E1]">
-                <span className="text-[#51615D]">2% Referral Bonus (Anyone)</span>
-                <span className="font-mono-num font-semibold text-[#A67C23]">
+              <div className="flex justify-between pt-1.5 border-t border-[#DCE5E2]">
+                <span className="text-[#4E5E6E]">Open 2% Referral Bonus</span>
+                <span className="font-mono-num font-bold text-[#8E6A1E]">
                   {formatINR(cashback.referralBonus2Pct, true)}
                 </span>
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={activePlot.status === 'sold'}
-              onClick={() =>
-                onBookPlotAmount(
-                  activePlot.totalCost,
-                  `Plot #${activePlot.plotNumber} · ${project.name}`
-                )
-              }
-              className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold edr-btn-primary disabled:bg-[#CFD6D3] disabled:text-[#53615D] disabled:shadow-none disabled:hover:transform-none cursor-pointer"
-            >
-              {activePlot.status === 'sold' ? (
-                'Plot Sold Out'
-              ) : (
-                <>
-                  Book Plot #{activePlot.plotNumber} ({formatINRCompact(activePlot.totalCost)})
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                disabled={activePlot.status === 'sold'}
+                onClick={() =>
+                  onBookPlotAmount(
+                    activePlot.totalCost,
+                    `Plot #${activePlot.plotNumber} · ${project.name}`
+                  )
+                }
+                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold edr-btn-primary disabled:bg-[#CBD5E1] disabled:text-[#475569] disabled:shadow-none disabled:hover:transform-none cursor-pointer"
+              >
+                {activePlot.status === 'sold' ? (
+                  'Plot Sold Out'
+                ) : (
+                  <>
+                    Book Plot #{activePlot.plotNumber} ({formatINRCompact(activePlot.totalCost)})
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBrochureModalPlot(activePlot)}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold border border-[#C9D6E2] text-[#0F2438] hover:border-[#0D6B57] hover:bg-[#F4F6F8] transition-colors cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#0D6B57]" />
+                View / Print Official Brochure Sheet
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* In-App Printable Official Plot Brochure Sheet Modal */}
+      {brochureModalPlot && (
+        <div
+          className="fixed inset-0 z-50 bg-[#071321]/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Official Brochure Sheet for Plot #${brochureModalPlot.plotNumber}`}
+        >
+          <div className="bg-white text-[#0F2438] border border-[#DCE3EA] rounded-2xl max-w-2xl w-full my-6 overflow-hidden shadow-2xl">
+            <div className="px-6 py-4 bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D5244] border-b-2 border-[#C9A24B] text-white flex items-center justify-between gap-4">
+              <EdrLogo variant="dark" compact />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#DFB457] text-[#0B1726] text-xs font-bold cursor-pointer hover:brightness-105"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print / Save PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBrochureModalPlot(null)}
+                  aria-label="Close brochure sheet"
+                  className="p-2 rounded-lg text-[#CBD5E1] hover:bg-white/15 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 sm:p-7 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#0D6B57]">
+                    Official Plot Specification Sheet
+                  </p>
+                  <h3 className="font-display text-2xl font-bold text-[#0F2438] mt-0.5">
+                    {project.name} — Plot #{brochureModalPlot.plotNumber}
+                  </h3>
+                  <p className="text-xs text-[#4E5E6E] mt-1">
+                    {brochureModalPlot.location} · {brochureModalPlot.approval}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] font-semibold uppercase text-[#64748B]">Total Cost</p>
+                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">
+                    {formatINR(brochureModalPlot.totalCost)}
+                  </p>
+                </div>
+              </div>
+
+              <PlotSketchSVG plot={brochureModalPlot} />
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-xl bg-[#F4F6F8] p-3 border border-[#DCE3EA]">
+                  <p className="text-[#64748B]">Shape Type</p>
+                  <p className="font-bold text-[#0F2438] mt-0.5">{brochureModalPlot.shapeLabel}</p>
+                </div>
+                <div className="rounded-xl bg-[#F4F6F8] p-3 border border-[#DCE3EA]">
+                  <p className="text-[#64748B]">Facing</p>
+                  <p className="font-bold text-[#0D6B57] mt-0.5">{brochureModalPlot.facing}</p>
+                </div>
+                <div className="rounded-xl bg-[#F4F6F8] p-3 border border-[#DCE3EA]">
+                  <p className="text-[#64748B]">Net Area</p>
+                  <p className="font-mono-num font-bold text-[#0F2438] mt-0.5">
+                    {brochureModalPlot.areaSqFt.toLocaleString('en-IN')} sft
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#F4F6F8] p-3 border border-[#DCE3EA]">
+                  <p className="text-[#64748B]">Sq.Yds / Cents</p>
+                  <p className="font-mono-num font-bold text-[#0F2438] mt-0.5">
+                    {brochureModalPlot.areaSqYds} / {brochureModalPlot.areaCents}¢
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#DCE3EA] overflow-hidden text-xs">
+                <div className="bg-[#0F2438] text-white px-4 py-2 font-semibold flex justify-between">
+                  <span>Boundary Measurement Table</span>
+                  <span className="text-[#E8C675]">All dimensions in feet</span>
+                </div>
+                <div className="grid grid-cols-4 divide-x divide-[#DCE3EA] text-center py-3 bg-[#F8FAFC]">
+                  <div>
+                    <p className="text-[#64748B]">North</p>
+                    <p className="font-mono-num font-bold text-[#0F2438] text-sm">{brochureModalPlot.sideNorthFt} ft</p>
+                  </div>
+                  <div>
+                    <p className="text-[#64748B]">South</p>
+                    <p className="font-mono-num font-bold text-[#0F2438] text-sm">{brochureModalPlot.sideSouthFt} ft</p>
+                  </div>
+                  <div>
+                    <p className="text-[#64748B]">East</p>
+                    <p className="font-mono-num font-bold text-[#0F2438] text-sm">{brochureModalPlot.sideEastFt} ft</p>
+                  </div>
+                  <div>
+                    <p className="text-[#64748B]">West</p>
+                    <p className="font-mono-num font-bold text-[#0F2438] text-sm">{brochureModalPlot.sideWestFt} ft</p>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#64748B] flex flex-wrap justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
+                <span>
+                  Advisory Desk: <strong className="text-[#0F2438]">+91 91602 32405</strong> · HQ: Tirupathi, AP
+                </span>
+                <span>Rate: {formatINR(brochureModalPlot.pricePerSqFt)}/sft · Final survey confirms deed</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

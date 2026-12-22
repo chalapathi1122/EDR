@@ -5,6 +5,16 @@ export const ESTATE_IMAGES: Record<string, string> = {
   emerald_enclave: '/src/assets/images/plot_emerald_enclave_1797728543115.jpg',
   sovereign_ridge: '/src/assets/images/plot_sovereign_ridge_1797728543181.jpg',
   lotus_courtyard: '/src/assets/images/plot_lotus_courtyard_1797728540943.jpg',
+  tirumala_meadows: '/src/assets/images/edr_verified_title_aerial_1797733913295.jpg',
+  golden_banyan: '/src/assets/images/plot_golden_banyan_1797734236696.jpg',
+  crestwood_greens: '/src/assets/images/plot_crestwood_greens_1797734237752.jpg',
+  buy_sell_handover: '/src/assets/images/edr_buy_sell_handover_1797733901848.jpg',
+  verified_title_aerial: '/src/assets/images/edr_verified_title_aerial_1797733913295.jpg',
+  clubhouse_lifestyle: '/src/assets/images/edr_clubhouse_lifestyle_1797734239227.jpg',
+  family_site_visit: '/src/assets/images/edr_family_site_visit_1797734238269.jpg',
+  clear_title_docs: '/src/assets/images/edr_clear_title_docs_1797734239809.jpg',
+  emblem_dark: '/src/assets/images/edr_groups_emblem_dark_1797736200500.jpg',
+  emblem_light: '/src/assets/images/edr_groups_emblem_light_1797736200392.jpg',
 };
 
 export type ProjectKey =
@@ -195,7 +205,7 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
       { label: 'Clear Title', value: '30-Year EC Verified' },
       { label: 'Current Offer', value: '100% Return (Limited)' },
     ],
-    image: ESTATE_IMAGES.hero,
+    image: ESTATE_IMAGES.tirumala_meadows,
   },
   {
     id: 'golden_banyan',
@@ -230,7 +240,7 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
       { label: 'Terrain', value: 'Elevated Green Foothills' },
       { label: 'Current Offer', value: '100% Return (Limited)' },
     ],
-    image: ESTATE_IMAGES.sovereign_ridge,
+    image: ESTATE_IMAGES.golden_banyan,
   },
   {
     id: 'crestwood_greens',
@@ -265,7 +275,7 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
       { label: 'Growth Hub', value: 'Sri City & Naidupeta' },
       { label: 'Current Offer', value: '100% Return (Limited)' },
     ],
-    image: ESTATE_IMAGES.emerald_enclave,
+    image: ESTATE_IMAGES.crestwood_greens,
   },
 ];
 
@@ -279,8 +289,18 @@ export interface MasterplanPlot {
   roadWidth: string;
   widthFt: number;
   depthFt: number;
+  plotShape: 'regular' | 'corner-splay' | 'cross-odd';
+  shapeLabel: 'Regular Plot' | 'Corner Splay' | 'Cross / Odd-Bit';
+  sideNorthFt: number;
+  sideSouthFt: number;
+  sideEastFt: number;
+  sideWestFt: number;
+  splayFt?: number;
+  roadSides: ('N' | 'S' | 'E' | 'W')[];
+  dimensionsShort: string;
   areaSqFt: number;
   areaSqYds: number;
+  areaCents: number;
   pricePerSqFt: number;
   totalCost: number;
   facing: string;
@@ -524,18 +544,81 @@ function generateProjectPlots(projectKey: ProjectKey): MasterplanPlot[] {
       }
     }
 
-    const [widthFt, depthFt] = cfg.dims[(n + rowInBlock + blockIdx) % cfg.dims.length];
-    const areaSqFt = widthFt * depthFt;
-    const areaSqYds = Math.round(areaSqFt / 9);
-    const roadWidth = corner ? '60 ft Boulevard' : rowInBlock === 1 ? '40 ft Park Avenue' : '40 ft Road';
-    const premium = (corner ? 250 : 0) + (facing.includes('East') ? 100 : 0) + (rowInBlock === 1 ? 75 : 0);
-    const pricePerSqFt = cfg.baseRate + premium;
-    let totalCost = Math.round((areaSqFt * pricePerSqFt) / 10000) * 10000;
+    const [baseW, baseD] = cfg.dims[(n + rowInBlock + blockIdx) % cfg.dims.length];
 
-    if (projectKey === 'emerald_enclave' && n === 1) totalCost = 100000;
-    if (projectKey === 'emerald_enclave' && n === 2) totalCost = 500000;
-    if (projectKey === 'emerald_enclave' && n === 3) totalCost = 1000000;
-    if (projectKey === 'lotus_courtyard' && n === 108) totalCost = 100000000;
+    // Determine authentic brochure plot geometry:
+    // - Corner splay plots at outer block edges
+    // - Cross / irregular odd-bit plots along road bends & end transitions
+    // - Standard rectangular plots everywhere else
+    const isCrossOdd =
+      !corner &&
+      (localIdx === cfg.colsPerBlock - 2 ||
+        (rowInBlock === 1 && (n + blockIdx) % 5 === 0) ||
+        (n % 11 === 0));
+
+    let plotShape: MasterplanPlot['plotShape'] = 'regular';
+    let shapeLabel: MasterplanPlot['shapeLabel'] = 'Regular Plot';
+    let sideNorthFt = baseW;
+    let sideSouthFt = baseW;
+    let sideEastFt = baseD;
+    let sideWestFt = baseD;
+    let splayFt: number | undefined;
+
+    if (corner) {
+      plotShape = 'corner-splay';
+      shapeLabel = 'Corner Splay';
+      splayFt = baseW >= 50 ? 10 : 8;
+      // Realistic slight boundary variance on a few corner parcels
+      if (n % 3 === 0) {
+        sideNorthFt = baseW + 4;
+        sideEastFt = baseD + 3;
+      }
+    } else if (isCrossOdd) {
+      plotShape = 'cross-odd';
+      shapeLabel = 'Cross / Odd-Bit';
+      const varN = [4, 6, -3, 8, 5][(n + blockIdx) % 5];
+      const varS = [-2, 0, 3, 2, -4][(n + rowInBlock) % 5];
+      const varE = [5, -3, 6, 4, 2][(n + colInBlock) % 5];
+      const varW = [0, 3, -2, 0, 4][(n + blockIdx + 1) % 5];
+      sideNorthFt = Math.max(24, baseW + varN);
+      sideSouthFt = Math.max(24, baseW + varS);
+      sideEastFt = Math.max(30, baseD + varE);
+      sideWestFt = Math.max(30, baseD + varW);
+    }
+
+    // Road edges matching facing & corner orientation
+    const roadSides: ('N' | 'S' | 'E' | 'W')[] = [];
+    if (facingShort.includes('N')) roadSides.push('N');
+    if (facingShort.includes('S')) roadSides.push('S');
+    if (facingShort.includes('E')) roadSides.push('E');
+    if (facingShort.includes('W')) roadSides.push('W');
+    if (corner && roadSides.length === 1) {
+      roadSides.push(rowInBlock === 0 ? 'N' : 'S');
+    }
+
+    // Surveyor-accurate area calculation:
+    // Average opposite sides for cross/irregular plots, minus triangular splay for corner plots
+    const avgW = (sideNorthFt + sideSouthFt) / 2;
+    const avgD = (sideEastFt + sideWestFt) / 2;
+    const rawArea = avgW * avgD - (splayFt ? (splayFt * splayFt) / 2 : 0);
+    const areaSqFt = Math.round(rawArea);
+    const areaSqYds = Math.round((areaSqFt / 9) * 10) / 10;
+    const areaCents = Math.round((areaSqFt / 435.6) * 100) / 100;
+
+    const dimensionsShort =
+      plotShape === 'cross-odd'
+        ? 'CROSS'
+        : `${baseW}×${baseD}`;
+
+    const roadWidth = corner ? '60 ft Boulevard' : rowInBlock === 1 ? '40 ft Park Avenue' : '40 ft Road';
+    const premium =
+      (corner ? 250 : 0) +
+      (facing.includes('East') ? 100 : 0) +
+      (rowInBlock === 1 ? 75 : 0) +
+      (plotShape === 'cross-odd' ? 40 : 0);
+    const pricePerSqFt = cfg.baseRate + premium;
+    // Exact honest brochure math: Area × Price per sq.ft (rounded to nearest ₹1,000)
+    const totalCost = Math.round((areaSqFt * pricePerSqFt) / 1000) * 1000;
 
     let status: MasterplanPlot['status'] = 'available';
     if (n % cfg.soldMod === 0) status = 'sold';
@@ -550,10 +633,20 @@ function generateProjectPlots(projectKey: ProjectKey): MasterplanPlot[] {
       block: canonicalBlocks[blockIdx],
       location: `${displayBlock} · Lane ${rowInBlock + 1}, ${cfg.cityTag}`,
       roadWidth,
-      widthFt,
-      depthFt,
+      widthFt: Math.round(avgW),
+      depthFt: Math.round(avgD),
+      plotShape,
+      shapeLabel,
+      sideNorthFt,
+      sideSouthFt,
+      sideEastFt,
+      sideWestFt,
+      splayFt,
+      roadSides,
+      dimensionsShort,
       areaSqFt,
       areaSqYds,
+      areaCents,
       pricePerSqFt,
       totalCost,
       facing,

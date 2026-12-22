@@ -1,7 +1,7 @@
 import type { ProgramSettings, CommissionTier } from './types';
 
 export const DEFAULT_PROGRAM_SETTINGS: Omit<ProgramSettings, 'updatedAt'> = {
-  companyName: 'EDR Groups',
+  companyName: 'EDR GROUPS PVT LTD',
   minInvestment: 10000, // ₹10,000 eligible table start
   maxInvestment: 100000000, // ₹10 Crore
   coolingMonths: 1,
@@ -13,7 +13,7 @@ export const DEFAULT_PROGRAM_SETTINGS: Omit<ProgramSettings, 'updatedAt'> = {
   referralL1Rate: 2,
   referralL2Rate: 0.5,
   bankName: 'HDFC Bank Ltd.',
-  accountName: 'EDR Groups Infrastructures Pvt. Ltd.',
+  accountName: 'EDR GROUPS PVT LTD',
   accountNumber: '50200084192840',
   ifscCode: 'HDFC0001248',
   upiId: 'edrgroups.escrow@hdfcbank',

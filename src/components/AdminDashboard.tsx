@@ -228,7 +228,7 @@ export function AdminDashboard({
           coolingMonths: settings.coolingMonths,
           payoutMonths: settings.payoutMonths,
           imageKey: pfImageKey,
-          description: pfDesc || 'Clear-title EDR Groups plot eligible for 24-month full return program.',
+          description: pfDesc || 'Clear-title EDR GROUPS PVT LTD plot eligible for 24-month full return program.',
         },
         settings,
         editingPlotId
@@ -245,7 +245,7 @@ export function AdminDashboard({
     setBusyId('seed');
     try {
       const count = await seedSampleCatalog();
-      showNotice(count > 0 ? `Loaded ${count} sample EDR Groups plots (₹1L to ₹10Cr).` : 'Catalog already has plots.');
+      showNotice(count > 0 ? `Loaded ${count} sample EDR GROUPS PVT LTD plots (₹1L to ₹10Cr).` : 'Catalog already has plots.');
       await loadAll();
     } finally {
       setBusyId(null);
@@ -378,7 +378,7 @@ export function AdminDashboard({
   const activeNavLabel = navItems.find((n) => n.id === tab)?.label || 'Overview';
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F4F6F8] flex flex-col lg:flex-row">
       <PortalSidebar
         roleLabel="Admin Access"
         roleSubLabel="Executive"
@@ -397,13 +397,13 @@ export function AdminDashboard({
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-[#E2E8E5] px-5 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#D4DEE6] px-5 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 rounded-xl text-[#0F1D1B] hover:bg-[#F4F6F5] cursor-pointer"
+              className="lg:hidden p-2 rounded-xl text-[#0F2438] hover:bg-[#F4F6F8] cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -1199,8 +1199,8 @@ export function AdminDashboard({
 
       {/* Add / Edit Plot Modal */}
       {plotModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0A1615]/65 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-[#E2E8E5] rounded-2xl max-w-xl w-full p-7 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-[#071321]/72 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-[#DCE3EA] rounded-2xl max-w-xl w-full p-7 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-display text-2xl font-semibold text-[#111C1A]">
                 {editingPlotId ? 'Edit Plot' : 'Add New Plot'}

@@ -120,11 +120,11 @@ export function PortalSidebar({
       : 'from-[#169177] to-[#0B5242] text-white';
 
   const renderPanelContent = (isCompact: boolean, isMobileDrawer: boolean) => (
-    <div className="h-full flex flex-col bg-[#0E1F1D] text-white relative">
+    <div className="h-full flex flex-col bg-gradient-to-b from-[#0C1D2E] via-[#0B1826] to-[#0A2221] text-white relative border-r border-[#CBD5E1]/10">
       {/* Subtle ambient top sheen */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#173B35]/60 to-transparent pointer-events-none"
+        className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#163653]/55 to-transparent pointer-events-none"
       />
 
       {/* Brand header */}
@@ -134,11 +134,11 @@ export function PortalSidebar({
             type="button"
             onClick={onBackToHome}
             className="cursor-pointer flex items-center min-w-0"
-            aria-label="EDR Groups Home"
+            aria-label="EDR GROUPS PVT LTD Home"
             title="Return to public website"
           >
             {isCompact ? (
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#168C73] to-[#0B5242] border border-[#E8C675]/40 flex items-center justify-center font-display font-bold text-sm text-[#F6DE9F] shadow-inner">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F2438] to-[#0D6B57] border border-[#E8C675]/55 flex items-center justify-center font-display font-bold text-sm text-[#F6DE9F] shadow-inner">
                 E
               </div>
             ) : (
@@ -161,8 +161,8 @@ export function PortalSidebar({
               onClick={toggleCollapsed}
               aria-label={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
               title={isCompact ? 'Expand sidebar' : 'Collapse sidebar'}
-              className={`w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-[#B8CBC6] hover:text-white transition-colors cursor-pointer shrink-0 ${
-                isCompact ? 'absolute -right-3.5 top-7 bg-[#152B28] border-white/20 shadow-lg' : ''
+              className={`w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-[#CBD5E1] hover:text-white transition-colors cursor-pointer shrink-0 ${
+                isCompact ? 'absolute -right-3.5 top-7 bg-[#13293F] border-[#CBD5E1]/25 shadow-lg' : ''
               }`}
             >
               {isCompact ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
@@ -244,8 +244,8 @@ export function PortalSidebar({
                       isCompact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3 py-2.5'
                     } rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer text-left ${
                       isActive
-                        ? 'bg-gradient-to-r from-[#0D6B57] to-[#117D66] text-white shadow-[0_8px_18px_-8px_rgba(13,107,87,0.85)]'
-                        : 'text-[#C2D4D0] hover:bg-white/[0.06] hover:text-white'
+                        ? 'bg-gradient-to-r from-[#0F2438] via-[#0D5B4B] to-[#0D6B57] text-white border border-[#C9A24B]/35 shadow-[0_8px_20px_-8px_rgba(13,107,87,0.85)]'
+                        : 'text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     <span className={`inline-flex items-center min-w-0 ${isCompact ? '' : 'gap-3'}`}>
@@ -262,7 +262,7 @@ export function PortalSidebar({
                     </span>
 
                     {!isCompact && item.badge ? (
-                      <span className="font-mono-num text-[11px] font-semibold bg-[#DFB457] text-[#0E1F1D] px-2 py-0.5 rounded-full shrink-0">
+                      <span className="font-mono-num text-[11px] font-semibold bg-[#DFB457] text-[#0B1726] px-2 py-0.5 rounded-full shrink-0">
                         {item.badge}
                       </span>
                     ) : null}
@@ -353,7 +353,7 @@ export function PortalSidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#0A1615]/65 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#071321]/70 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
