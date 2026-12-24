@@ -80,6 +80,8 @@
         "siteVisitImageUrl": { "type": "string", "maxLength": 500 },
         "clearTitleImageUrl": { "type": "string", "maxLength": 500 },
         "projectOverrides": { "type": "object" },
+        "hiddenProjectIds": { "type": "array", "items": { "type": "string" } },
+        "customProjects": { "type": "array", "items": { "type": "object" } },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["updatedAt"]
@@ -405,6 +407,36 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin audit trail recording who performed sensitive actions, when, before/after values, and reason.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["users", "purchases", "plots", "finance", "inquiries", "system"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "previousValue": { "type": "string", "maxLength": 120 },
+        "newValue": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "performedByUid": { "type": "string", "maxLength": 128 },
+        "performedByName": { "type": "string", "maxLength": 120 },
+        "performedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "action",
+        "category",
+        "targetId",
+        "targetLabel",
+        "summary",
+        "performedByUid",
+        "performedByName",
+        "performedByEmail",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -451,6 +483,10 @@
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },
       "description": "Customer inquiries and agent-assisted booking leads."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only immutable history of administrative actions."
     }
   }
 }

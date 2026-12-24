@@ -31,9 +31,12 @@ import {
 } from './finance';
 import { SAMPLE_PLOTS_SEED } from './catalog';
 import {
+  type AuditCategory,
+  type AuditLogRecord,
   type CodeRegistryEntry,
   type CommissionRecord,
   type CommissionTier,
+  type CustomSiteProject,
   type InquiryRecord,
   type InquiryStatus,
   type PaymentMode,
@@ -182,6 +185,51 @@ export async function saveProgramSettings(settings: Omit<ProgramSettings, 'updat
   }
 }
 
+const VALID_MAP_3D_KEYS = new Set([
+  'emerald_enclave',
+  'sovereign_ridge',
+  'lotus_courtyard',
+  'tirumala_meadows',
+  'golden_banyan',
+  'crestwood_greens',
+]);
+
+function sanitizeCustomProject(raw: unknown): CustomSiteProject | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Partial<CustomSiteProject>;
+  const id = typeof p.id === 'string' && VALIDATION_LIMITS.idPattern.test(p.id.trim()) ? p.id.trim().slice(0, 64) : '';
+  const name = typeof p.name === 'string' ? p.name.trim().slice(0, 120) : '';
+  const imageUrl = typeof p.imageUrl === 'string' && isSafeImageUrl(p.imageUrl) ? p.imageUrl.trim() : '';
+  if (!id || !name) return null;
+
+  const entry: CustomSiteProject = {
+    id,
+    name,
+    location: typeof p.location === 'string' ? p.location.trim().slice(0, 160) : '',
+    corridor: typeof p.corridor === 'string' ? p.corridor.trim().slice(0, 120) : '',
+    approval: typeof p.approval === 'string' ? p.approval.trim().slice(0, 80) : 'DTCP & RERA Approved',
+    totalAcres: typeof p.totalAcres === 'string' ? p.totalAcres.trim().slice(0, 40) : '',
+    totalPlots: typeof p.totalPlots === 'string' ? p.totalPlots.trim().slice(0, 40) : '',
+    roadWidths: typeof p.roadWidths === 'string' ? p.roadWidths.trim().slice(0, 80) : '40 ft & 60 ft Blacktop Roads',
+    pricePerSqFtRange: typeof p.pricePerSqFtRange === 'string' ? p.pricePerSqFtRange.trim().slice(0, 60) : '',
+    priceRange: typeof p.priceRange === 'string' ? p.priceRange.trim().slice(0, 60) : '',
+    areaRange: typeof p.areaRange === 'string' ? p.areaRange.trim().slice(0, 60) : '',
+    possession: typeof p.possession === 'string' ? p.possession.trim().slice(0, 80) : 'Immediate Registration',
+    statusTag: typeof p.statusTag === 'string' && p.statusTag.trim() ? p.statusTag.trim().slice(0, 48) : 'New Launch',
+    description: typeof p.description === 'string' ? p.description.trim().slice(0, VALIDATION_LIMITS.descriptionMax) : '',
+    imageUrl,
+    hidden: p.hidden === true,
+    map3DKey:
+      typeof p.map3DKey === 'string' && VALID_MAP_3D_KEYS.has(p.map3DKey)
+        ? p.map3DKey
+        : 'emerald_enclave',
+  };
+  if (typeof p.videoUrl === 'string' && isSafeImageUrl(p.videoUrl)) {
+    entry.videoUrl = p.videoUrl.trim();
+  }
+  return entry;
+}
+
 function sanitizeSiteContent(raw: Partial<SiteContent>): SiteContent {
   const out: SiteContent = {};
   const urlFields = [
@@ -207,6 +255,15 @@ function sanitizeSiteContent(raw: Partial<SiteContent>): SiteContent {
       if (typeof val.imageUrl === 'string' && isSafeImageUrl(val.imageUrl)) {
         entry.imageUrl = val.imageUrl.trim();
       }
+      if (typeof val.videoUrl === 'string' && isSafeImageUrl(val.videoUrl)) {
+        entry.videoUrl = val.videoUrl.trim();
+      }
+      if (typeof val.statusTag === 'string' && val.statusTag.trim()) {
+        entry.statusTag = val.statusTag.trim().slice(0, 48);
+      }
+      if (val.hidden === true) {
+        entry.hidden = true;
+      }
       if (typeof val.name === 'string' && val.name.trim()) {
         entry.name = val.name.trim().slice(0, 120);
       }
@@ -227,6 +284,30 @@ function sanitizeSiteContent(raw: Partial<SiteContent>): SiteContent {
       out.projectOverrides = cleanOverrides;
     }
   }
+
+  if (Array.isArray(raw.hiddenProjectIds)) {
+    const cleanHidden = Array.from(
+      new Set(
+        raw.hiddenProjectIds
+          .filter((id): id is string => typeof id === 'string' && VALIDATION_LIMITS.idPattern.test(id.trim()))
+          .map((id) => id.trim().slice(0, 64))
+      )
+    ).slice(0, 50);
+    if (cleanHidden.length > 0) {
+      out.hiddenProjectIds = cleanHidden;
+    }
+  }
+
+  if (Array.isArray(raw.customProjects)) {
+    const cleanCustom = raw.customProjects
+      .map((item) => sanitizeCustomProject(item))
+      .filter((item): item is CustomSiteProject => item !== null)
+      .slice(0, 20);
+    if (cleanCustom.length > 0) {
+      out.customProjects = cleanCustom;
+    }
+  }
+
   return out;
 }
 
@@ -246,11 +327,11 @@ export async function fetchSiteContent(): Promise<SiteContent> {
 export async function saveSiteContent(content: Omit<SiteContent, 'updatedAt'>): Promise<void> {
   const path = 'site_content/global';
   const urlFields = [
-    ['heroImageUrl', 'Hero Banner Image'],
-    ['buySellImageUrl', 'Buy / Sell Desk Image'],
-    ['clubhouseImageUrl', 'Clubhouse Gallery Image'],
-    ['siteVisitImageUrl', 'Site Visit Gallery Image'],
-    ['clearTitleImageUrl', 'Clear Title Gallery Image'],
+    ['heroImageUrl', 'Hero Banner Media'],
+    ['buySellImageUrl', 'Buy / Sell Desk Media'],
+    ['clubhouseImageUrl', 'Clubhouse Gallery Media'],
+    ['siteVisitImageUrl', 'Site Visit Gallery Media'],
+    ['clearTitleImageUrl', 'Clear Title Gallery Media'],
   ] as const;
 
   for (const [key, label] of urlFields) {
@@ -268,6 +349,27 @@ export async function saveSiteContent(content: Omit<SiteContent, 'updatedAt'>): 
         !isSafeImageUrl(override.imageUrl)
       ) {
         throw new Error(`Project image URL for "${projectKey}" must be an https:// URL or start with "/".`);
+      }
+      if (
+        typeof override.videoUrl === 'string' &&
+        override.videoUrl.trim().length > 0 &&
+        !isSafeImageUrl(override.videoUrl)
+      ) {
+        throw new Error(`Project video URL for "${projectKey}" must be an https:// URL or start with "/".`);
+      }
+    }
+  }
+
+  if (content.customProjects) {
+    if (content.customProjects.length > 20) {
+      throw new Error('You can add up to 20 custom projects.');
+    }
+    for (const proj of content.customProjects) {
+      if (proj.imageUrl && proj.imageUrl.trim() && !isSafeImageUrl(proj.imageUrl)) {
+        throw new Error(`Image URL for "${proj.name}" must be an https:// URL or start with "/".`);
+      }
+      if (proj.videoUrl && proj.videoUrl.trim() && !isSafeImageUrl(proj.videoUrl)) {
+        throw new Error(`Video URL for "${proj.name}" must be an https:// URL or start with "/".`);
       }
     }
   }
@@ -315,13 +417,13 @@ export async function createUserOnboardingProfile(params: {
   fullName: string;
   phone: string;
   city: string;
-  chosenRole: 'customer' | 'agent';
   referredByCode?: string;
 }): Promise<UserProfile> {
   const isBootstrappedAdmin = params.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-  const finalRole: UserRole = isBootstrappedAdmin ? 'admin' : params.chosenRole;
+  // All standard sign-ups begin as Customer; administrators assign Agent/Partner roles from the Admin Console.
+  const finalRole: UserRole = isBootstrappedAdmin ? 'admin' : 'customer';
   const referralCode = generateShortCode('EDR-R');
-  const agentCode = finalRole === 'agent' || finalRole === 'admin' ? generateShortCode('EDR-A') : undefined;
+  const agentCode = isBootstrappedAdmin ? generateShortCode('EDR-A') : undefined;
 
   let resolvedReferrer: CodeRegistryEntry | null = null;
   if (params.referredByCode && params.referredByCode.trim().length > 0) {
@@ -418,29 +520,39 @@ export async function adminUpdateUserTierOrRole(
     commissionTier?: CommissionTier;
     commissionRate?: number;
   }
-): Promise<void> {
+): Promise<string | undefined> {
   const path = `users/${targetUser.uid}`;
   try {
     const batch = writeBatch(db);
     let agentCode = targetUser.agentCode;
     const nextRole = updates.role || targetUser.role;
+    const nextTier = updates.commissionTier || targetUser.commissionTier;
+    let newlyIssuedCode: string | undefined;
+
     if (nextRole === 'agent' && !agentCode) {
       agentCode = generateShortCode('EDR-A');
+      newlyIssuedCode = agentCode;
       batch.set(doc(db, 'codes', agentCode), {
         code: agentCode,
         type: 'agent',
         ownerUid: targetUser.uid,
         displayName: targetUser.fullName.slice(0, 120),
-        commissionTier: updates.commissionTier || targetUser.commissionTier,
+        commissionTier: nextTier,
         createdAt: serverTimestamp(),
       });
+    } else if (agentCode && updates.commissionTier) {
+      batch.set(
+        doc(db, 'codes', agentCode),
+        { commissionTier: nextTier },
+        { merge: true }
+      );
     }
 
     batch.update(doc(db, 'users', targetUser.uid), cleanOptional({
       role: nextRole,
       status: updates.status || targetUser.status,
       agentCode,
-      commissionTier: updates.commissionTier || targetUser.commissionTier,
+      commissionTier: nextTier,
       commissionRate:
         typeof updates.commissionRate === 'number'
           ? updates.commissionRate
@@ -449,6 +561,7 @@ export async function adminUpdateUserTierOrRole(
     }));
 
     await batch.commit();
+    return newlyIssuedCode;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1515,8 +1628,11 @@ export async function adminApprovePurchase(
         });
       }
 
-      // Idempotent Level 1 Referral Bonus
-      if (referrerL1 && existingRef1Snap && !existingRef1Snap.exists()) {
+      // Idempotent Level 1 Referral Bonus (No double-dipping: skipped if closing Agent is also the Referrer)
+      const isSameAsClosingAgent = Boolean(
+        referrerL1 && livePurchase.agentUid && referrerL1.uid === livePurchase.agentUid
+      );
+      if (referrerL1 && !isSameAsClosingAgent && existingRef1Snap && !existingRef1Snap.exists()) {
         const bonus1 = Math.round((livePurchase.amount * settings.referralL1Rate) / 100);
         tx.set(doc(db, 'referrals', ref1DocId), {
           referralCode: livePurchase.referrerCode || referrerL1.referralCode,
@@ -1536,8 +1652,17 @@ export async function adminApprovePurchase(
         });
       }
 
-      // Idempotent Level 2 Referral Bonus
-      if (referrerL2 && settings.referralL2Rate > 0 && existingRef2Snap && !existingRef2Snap.exists()) {
+      // Idempotent Level 2 Referral Bonus (excluded if L2 is the customer or closing agent)
+      const isL2AgentConflict = Boolean(
+        referrerL2 && livePurchase.agentUid && referrerL2.uid === livePurchase.agentUid
+      );
+      if (
+        referrerL2 &&
+        !isL2AgentConflict &&
+        settings.referralL2Rate > 0 &&
+        existingRef2Snap &&
+        !existingRef2Snap.exists()
+      ) {
         const bonus2 = Math.round((livePurchase.amount * settings.referralL2Rate) / 100);
         tx.set(doc(db, 'referrals', ref2DocId), {
           referralCode: referrerL2.referralCode,
@@ -1944,5 +2069,52 @@ export async function adminUpdateInquiryStatus(inquiryId: string, status: Inquir
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `inquiries/${inquiryId}`);
+  }
+}
+
+export async function logAuditEvent(params: {
+  actor: Pick<UserProfile, 'uid' | 'fullName' | 'email'>;
+  action: string;
+  category: AuditCategory;
+  targetId: string;
+  targetLabel: string;
+  summary: string;
+  previousValue?: string;
+  newValue?: string;
+  reason?: string;
+}): Promise<void> {
+  const id = generateDocId('aud');
+  const path = `audit_logs/${id}`;
+  try {
+    await setDoc(
+      doc(db, 'audit_logs', id),
+      cleanOptional({
+        action: params.action.trim().slice(0, 60),
+        category: params.category,
+        targetId: params.targetId.trim().slice(0, 128),
+        targetLabel: params.targetLabel.trim().slice(0, 160),
+        summary: params.summary.trim().slice(0, 400),
+        previousValue: params.previousValue?.trim().slice(0, 120),
+        newValue: params.newValue?.trim().slice(0, 120),
+        reason: params.reason?.trim().slice(0, 300),
+        performedByUid: params.actor.uid,
+        performedByName: params.actor.fullName.trim().slice(0, 120),
+        performedByEmail: params.actor.email.trim().slice(0, 160),
+        createdAt: serverTimestamp(),
+      })
+    );
+  } catch (error) {
+    console.warn('Audit log write warning:', path, error instanceof Error ? error.message : 'failed');
+  }
+}
+
+export async function fetchAuditLogs(): Promise<AuditLogRecord[]> {
+  try {
+    const q = query(collection(db, 'audit_logs'), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLogRecord, 'id'>) }));
+  } catch (error) {
+    console.warn('Unable to load audit logs:', error instanceof Error ? error.message : 'unavailable');
+    return [];
   }
 }

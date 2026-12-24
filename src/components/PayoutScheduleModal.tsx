@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Check, Download, X } from 'lucide-react';
+import { Check, Download, Mail, MessageSquare, Printer, Send, X } from 'lucide-react';
 import {
   exportToCsv,
   formatDateLabel,
   formatINR,
-  statusBadgeClass,
   statusLabel,
+  statusPillClass,
 } from '../lib/finance';
 import {
   adminMarkPayoutStatus,
   fetchPayoutsForPurchase,
 } from '../lib/firestoreService';
+import { buildEmailUrl, buildSmsUrl, buildWhatsAppUrl } from '../lib/notifications';
 import type { PayoutInstallment, Purchase } from '../lib/types';
 
 interface PayoutScheduleModalProps {
@@ -118,16 +119,55 @@ export function PayoutScheduleModal({
               Cooling Ends: {formatDateLabel(purchase.coolingEndsAt)}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {installments.length > 0 && (
-              <button
-                type="button"
-                onClick={handleExport}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border border-[#DCE5E1] hover:border-[#0D6B57] cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" /> CSV
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {installments.length > 0 && (() => {
+              const nextDue = installments.find((r) => r.status === 'scheduled' || r.status === 'processing');
+              const reminderText = nextDue
+                ? `EDR GROUPS Payout Update (${purchase.purchaseCode}): Month ${nextDue.monthNumber} (${nextDue.dueMonthLabel}) of ${formatINR(nextDue.amount, true)} is scheduled for ${nextDue.dueDateIso}. Progress: ${liveMonthsPaid}/${purchase.payoutMonths} paid.`
+                : `EDR GROUPS Payout Summary (${purchase.purchaseCode}): ${liveMonthsPaid}/${purchase.payoutMonths} months paid (${formatINR(liveTotalPaidOut, true)} disbursed).`;
+              const supportPhone = isAdmin ? undefined : '+919160232405';
+              return (
+                <>
+                  <a
+                    href={buildWhatsAppUrl(supportPhone, reminderText)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Send update via WhatsApp"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#25D366] hover:bg-[#1FB858] text-white"
+                  >
+                    <Send className="w-3.5 h-3.5" /> WA
+                  </a>
+                  <a
+                    href={buildEmailUrl(undefined, `EDR Payout Schedule — ${purchase.purchaseCode}`, reminderText)}
+                    title="Send update via Email"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0F2438] hover:bg-[#1C3A57] text-white"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href={buildSmsUrl(supportPhone, reminderText)}
+                    title="Send update via SMS"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0D6B57] hover:bg-[#095243] text-white"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-[#0F2438]/25 text-[#0F2438] hover:bg-[#F1F5F9] cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-[#DCE5E1] hover:border-[#0D6B57] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV
+                  </button>
+                </>
+              );
+            })()}
             <button
               type="button"
               onClick={onClose}
@@ -179,9 +219,9 @@ export function PayoutScheduleModal({
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-sm">
-              <thead className="sticky top-0 bg-white border-b border-[#E2E6E4] text-xs font-medium text-[#4A5754]">
+              <thead className="sticky top-0 bg-gradient-to-r from-[#0F2438] via-[#132C44] to-[#0E3F39] text-white text-[11px] font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-5">Mo.</th>
+                  <th className="py-3 px-4 text-center text-[#E8C675] w-14">Mo.</th>
                   <th className="py-3 px-4">Due Month</th>
                   <th className="py-3 px-4 text-right">Amount</th>
                   <th className="py-3 px-4">Status</th>
@@ -189,19 +229,19 @@ export function PayoutScheduleModal({
                   {isAdmin && <th className="py-3 px-5 text-right">Action</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E6E4]">
+              <tbody className="divide-y divide-[#E2E8EE]">
                 {installments.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#F8F9FA]/70">
-                    <td className="py-3 px-5 font-mono-num font-medium text-[#111C1A]">{row.monthNumber}</td>
+                  <tr key={row.id} className="odd:bg-white even:bg-[#F5F8F7] hover:bg-[#E9F4F1]/65 transition-colors">
+                    <td className="py-3 px-4 text-center font-mono-num font-bold text-[#0F2438]">{String(row.monthNumber).padStart(2, '0')}</td>
                     <td className="py-3 px-4 font-mono-num text-[#4A5754]">
                       {row.dueMonthLabel}
                       <span className="block text-[11px] text-[#788581]">{row.dueDateIso}</span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono-num font-medium text-[#111C1A]">
+                    <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438]">
                       {row.status === 'cooling' ? '₹0.00' : formatINR(row.amount, true)}
                     </td>
-                    <td className={`py-3 px-4 text-xs ${statusBadgeClass(row.status)}`}>
-                      {statusLabel(row.status)}
+                    <td className="py-3 px-4">
+                      <span className={statusPillClass(row.status)}>{statusLabel(row.status)}</span>
                     </td>
                     <td className="py-3 px-4 font-mono-num text-xs text-[#4A5754]">
                       {row.status === 'paid' ? (

@@ -3,12 +3,14 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { AgentDashboard } from './components/AgentDashboard';
 import { AuthView } from './components/AuthView';
 import { CustomerDashboard } from './components/CustomerDashboard';
+import { EdrChatWidget } from './components/EdrChatWidget';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './components/LandingPage';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { normalizeCode } from './lib/finance';
 
 type ViewMode = 'landing' | 'auth' | 'dashboard';
+const REF_STORAGE_KEY = 'edr_pending_ref_code';
 
 function AppShell() {
   const {
@@ -26,10 +28,17 @@ function AppShell() {
 
   const [view, setView] = useState<ViewMode>('landing');
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [capturedRefCode, setCapturedRefCode] = useState<string | undefined>(undefined);
+  const [capturedRefCode, setCapturedRefCode] = useState<string | undefined>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(REF_STORAGE_KEY);
+      return saved && saved.length >= 4 ? saved : undefined;
+    } catch {
+      return undefined;
+    }
+  });
   const [prefillAmount, setPrefillAmount] = useState<number | undefined>(undefined);
 
-  // Capture ?ref=CODE query param for automatic referral onboarding
+  // Capture ?ref=CODE query param and persist safely in sessionStorage
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawRef = params.get('ref');
@@ -37,9 +46,23 @@ function AppShell() {
       const normalized = normalizeCode(rawRef);
       if (normalized.length >= 4) {
         setCapturedRefCode(normalized);
+        try {
+          window.sessionStorage.setItem(REF_STORAGE_KEY, normalized);
+        } catch {
+          // ignore storage restrictions
+        }
       }
     }
   }, []);
+
+  const clearCapturedRefCode = () => {
+    setCapturedRefCode(undefined);
+    try {
+      window.sessionStorage.removeItem(REF_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
   // Automatically direct authenticated user without completed profile to onboarding if they clicked sign in
   useEffect(() => {
@@ -96,18 +119,23 @@ function AppShell() {
 
   if (view === 'auth') {
     return (
-      <AuthView
-        initialMode={authMode}
-        initialRefCode={capturedRefCode}
-        onBack={() => setView('landing')}
-        onComplete={() => setView('dashboard')}
-      />
+      <>
+        <AuthView
+          initialMode={authMode}
+          initialRefCode={capturedRefCode}
+          onClearRefCode={clearCapturedRefCode}
+          onBack={() => setView('landing')}
+          onComplete={() => setView('dashboard')}
+        />
+        <EdrChatWidget />
+      </>
     );
   }
 
   if (view === 'dashboard' && profile) {
+    let dashboardNode;
     if (profile.role === 'admin') {
-      return (
+      dashboardNode = (
         <AdminDashboard
           profile={profile}
           settings={settings}
@@ -122,9 +150,8 @@ function AppShell() {
           onBackToHome={() => setView('landing')}
         />
       );
-    }
-    if (profile.role === 'agent') {
-      return (
+    } else if (profile.role === 'agent') {
+      dashboardNode = (
         <AgentDashboard
           profile={profile}
           settings={settings}
@@ -137,43 +164,53 @@ function AppShell() {
           onBackToHome={() => setView('landing')}
         />
       );
+    } else {
+      dashboardNode = (
+        <CustomerDashboard
+          profile={profile}
+          settings={settings}
+          initialBookingAmount={prefillAmount}
+          onClearInitialBookingAmount={() => setPrefillAmount(undefined)}
+          onProfileRefresh={refreshProfile}
+          onSignOut={async () => {
+            await signOutUser();
+            setPrefillAmount(undefined);
+            setView('landing');
+          }}
+          onBackToHome={() => setView('landing')}
+        />
+      );
     }
     return (
-      <CustomerDashboard
-        profile={profile}
-        settings={settings}
-        initialBookingAmount={prefillAmount}
-        onClearInitialBookingAmount={() => setPrefillAmount(undefined)}
-        onProfileRefresh={refreshProfile}
-        onSignOut={async () => {
-          await signOutUser();
-          setPrefillAmount(undefined);
-          setView('landing');
-        }}
-        onBackToHome={() => setView('landing')}
-      />
+      <>
+        {dashboardNode}
+        <EdrChatWidget />
+      </>
     );
   }
 
   return (
-    <LandingPage
-      settings={settings}
-      siteContent={siteContent}
-      profile={profile}
-      onOpenAuth={(mode = 'login', amount) => {
-        if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
-          setPrefillAmount(amount);
-        }
-        setAuthMode(mode);
-        setView('auth');
-      }}
-      onOpenDashboard={(amount) => {
-        if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
-          setPrefillAmount(amount);
-        }
-        setView('dashboard');
-      }}
-    />
+    <>
+      <LandingPage
+        settings={settings}
+        siteContent={siteContent}
+        profile={profile}
+        onOpenAuth={(mode = 'login', amount) => {
+          if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+            setPrefillAmount(amount);
+          }
+          setAuthMode(mode);
+          setView('auth');
+        }}
+        onOpenDashboard={(amount) => {
+          if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+            setPrefillAmount(amount);
+          }
+          setView('dashboard');
+        }}
+      />
+      <EdrChatWidget />
+    </>
   );
 }
 

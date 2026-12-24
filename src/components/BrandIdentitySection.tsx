@@ -1,5 +1,4 @@
 import { Building2, Coins, Gem, HardHat, TrendingUp } from 'lucide-react';
-import { EdrLogo } from './EdrLogo';
 import { ScrollReveal } from './ScrollReveal';
 import { Tilt3DCard } from './Tilt3DCard';
 
@@ -9,7 +8,7 @@ const DIVISIONS = [
     name: 'Land Promoters',
     swatch: 'bg-gradient-to-br from-[#0F2438] to-[#0D6B57]',
     border: 'edr-border-emerald',
-    desc: 'DTCP, HMDA & RERA clear-title plots and gated layouts across high-growth corridors.',
+    desc: 'DTCP, HMDA, TUDA & RERA clear-title plots and gated layouts across high-growth corridors.',
   },
   {
     icon: HardHat,
@@ -37,7 +36,7 @@ const DIVISIONS = [
     name: 'Global Trading',
     swatch: 'bg-gradient-to-br from-[#0D6B57] to-[#132B42]',
     border: 'edr-border-emerald',
-    desc: 'Multi-market trading connecting India HQ with international partners.',
+    desc: 'Multi-market trading connecting our Tirupathi HQ with international partners.',
   },
 ];
 
@@ -45,27 +44,22 @@ export function BrandIdentitySection() {
   return (
     <section
       id="foundation"
-      className="relative pt-10 pb-14 lg:pt-12 lg:pb-16 bg-[#F4F6F8] edr-dot-grid border-t border-[#D4DEE6] overflow-hidden"
+      className="relative py-14 lg:py-18 bg-white border-y border-[#E2E8E5] overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-6">
         <ScrollReveal variant="mask-rise">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 mb-8">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0D6B57] mb-1.5">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-9">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#0D6B57] mb-2">
                 Our Business Divisions
               </p>
-              <h2 className="font-display text-3xl lg:text-[2.75rem] font-bold tracking-tight text-[#0F2438] text-balance leading-tight">
+              <h2 className="font-display text-3xl lg:text-[2.5rem] font-bold tracking-tight text-[#0F2438] text-balance leading-tight">
                 Five wealth pillars under one trusted group
               </h2>
             </div>
-
-            <div className="flex items-center gap-4 shrink-0">
-              <EdrLogo variant="light" showWordmark={false} markOnlySize={68} />
-              <p className="text-sm text-[#4E5E6E] max-w-xs leading-relaxed">
-                Real assets, precious metals, and global markets unified under{' '}
-                <strong className="text-[#0F2438]">EDR GROUPS PVT LTD</strong>.
-              </p>
-            </div>
+            <p className="text-sm text-[#4E5E6E] max-w-md leading-relaxed">
+              Diversified across real assets, constructions, precious metals, digital markets, and global trade—managed with transparent governance.
+            </p>
           </div>
         </ScrollReveal>
 
@@ -73,20 +67,20 @@ export function BrandIdentitySection() {
           {DIVISIONS.map((div, idx) => {
             const Icon = div.icon;
             return (
-              <ScrollReveal key={div.name} variant="zoom-pop" delay={idx * 65} className="h-full">
-                <Tilt3DCard maxTilt={7} glare="gold" className="h-full rounded-2xl">
+              <ScrollReveal key={div.name} variant="zoom-pop" delay={idx * 55} className="h-full">
+                <Tilt3DCard maxTilt={5} glare="gold" className="h-full rounded-2xl">
                   <div
-                    className={`group edr-card-zoom edr-glass-light h-full rounded-2xl border-2 ${div.border} p-6`}
+                    className={`group edr-card-zoom bg-[#F8FAFC] h-full rounded-2xl border ${div.border} p-5`}
                   >
                     <div
                       className={`w-10 h-10 rounded-xl ${div.swatch} text-white flex items-center justify-center mb-4 edr-icon-pop shadow-sm`}
                     >
                       <Icon className="w-5 h-5" />
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#0F2438] mb-1.5">
+                    <h3 className="font-display text-[1.05rem] font-bold text-[#0F2438] mb-1.5">
                       {div.name}
                     </h3>
-                    <p className="text-xs sm:text-sm text-[#4E5E6E] leading-relaxed">
+                    <p className="text-xs leading-relaxed text-[#4E5E6E]">
                       {div.desc}
                     </p>
                   </div>

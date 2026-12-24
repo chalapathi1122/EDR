@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  ChevronDown,
+  ChevronRight,
   Compass,
   FileText,
   Layers,
+  List,
   MapPin,
   Printer,
   RotateCcw,
@@ -36,6 +39,7 @@ interface PlotMasterplan3DProps {
 type FacingFilter = 'all' | 'East' | 'North' | 'West' | 'South' | 'Corner';
 type StatusFilter = 'all' | 'available' | 'reserved' | 'sold';
 type ShapeFilter = 'all' | 'regular' | 'corner-splay' | 'cross-odd';
+type BlockFilter = 'all' | 'Block A' | 'Block B' | 'Block C' | 'Block D';
 
 const GRID_COLS_CLASS: Record<8 | 9 | 10, string> = {
   8: 'grid-cols-8',
@@ -60,11 +64,18 @@ export function PlotMasterplan3D({
   const [facingFilter, setFacingFilter] = useState<FacingFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [shapeFilter, setShapeFilter] = useState<ShapeFilter>('all');
+  const [blockFilter, setBlockFilter] = useState<BlockFilter>('all');
+  const [expandedBlocks, setExpandedBlocks] = useState<Record<string, boolean>>({
+    'Block A': true,
+    'Block B': false,
+    'Block C': false,
+    'Block D': false,
+  });
   const [searchNum, setSearchNum] = useState('');
   const [brochureModalPlot, setBrochureModalPlot] = useState<MasterplanPlot | null>(null);
 
-  // Default to flat Brochure Sheet for effortless customer readability; 3D Tilt is 1 click away!
-  const [viewMode, setViewMode] = useState<'flat' | '3d'>('flat');
+  // Default to flat Brochure Sheet for effortless customer readability; List & 3D Tilt are 1 click away!
+  const [viewMode, setViewMode] = useState<'flat' | 'list' | '3d'>('flat');
   const [rotateX, setRotateX] = useState(0);
   const [rotateZ, setRotateZ] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -74,6 +85,7 @@ export function PlotMasterplan3D({
     setHoveredPlot(null);
     setLockedPlot(MASTERPLAN_PLOTS[selectedProjectKey][0]);
     setSearchNum('');
+    setBlockFilter('all');
   }, [selectedProjectKey]);
 
   const activePlot =
@@ -98,11 +110,13 @@ export function PlotMasterplan3D({
     searchNum.trim() !== '' ||
     facingFilter !== 'all' ||
     statusFilter !== 'all' ||
-    shapeFilter !== 'all';
+    shapeFilter !== 'all' ||
+    blockFilter !== 'all';
 
   const matchesFilter = (plot: MasterplanPlot) => {
     const q = searchNum.trim();
     if (q && plot.displayCode !== q && !plot.displayCode.startsWith(q)) return false;
+    if (blockFilter !== 'all' && plot.block !== blockFilter) return false;
     if (statusFilter !== 'all' && plot.status !== statusFilter) return false;
     if (shapeFilter !== 'all' && plot.plotShape !== shapeFilter) return false;
     if (facingFilter === 'Corner' && !plot.corner) return false;
@@ -116,6 +130,7 @@ export function PlotMasterplan3D({
     setFacingFilter('all');
     setStatusFilter('all');
     setShapeFilter('all');
+    setBlockFilter('all');
     setSearchNum('');
   };
 
@@ -140,15 +155,26 @@ export function PlotMasterplan3D({
     }
   };
 
-  const switchViewMode = (mode: 'flat' | '3d') => {
+  const switchViewMode = (mode: 'flat' | 'list' | '3d') => {
     setViewMode(mode);
-    if (mode === 'flat') {
-      setRotateX(0);
-      setRotateZ(0);
-    } else {
+    if (mode === '3d') {
       setRotateX(42);
       setRotateZ(-8);
+    } else {
+      setRotateX(0);
+      setRotateZ(0);
     }
+  };
+
+  const blockGroups = [
+    { key: 'Block A' as const, name: blueprint.blockNames[0], plots: blockA },
+    { key: 'Block B' as const, name: blueprint.blockNames[1], plots: blockB },
+    { key: 'Block C' as const, name: blueprint.blockNames[2], plots: blockC },
+    { key: 'Block D' as const, name: blueprint.blockNames[3], plots: blockD },
+  ];
+
+  const toggleBlockExpand = (blk: string) => {
+    setExpandedBlocks((prev) => ({ ...prev, [blk]: !prev[blk] }));
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -331,7 +357,7 @@ export function PlotMasterplan3D({
             <div>
               <p className="text-[10px] text-[#94A3B8]">Plot Mix</p>
               <p className="font-mono-num font-semibold text-white">
-                {stats.regular} Regular · {stats.corner} Corner ·{' '}
+                {stats.regular} Standard · {stats.corner} Corner ·{' '}
                 <span className="text-[#7DD3FC]">{stats.cross} Cross</span>
               </p>
             </div>
@@ -346,6 +372,125 @@ export function PlotMasterplan3D({
               <p className="font-semibold text-white">{project.totalAcres}</p>
             </div>
           </div>
+        </div>
+
+        {/* Colorful Interactive Status Cards (Easy-to-Understand Keywords + Hover Effects) */}
+        <div className="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {([
+            {
+              id: 'all' as StatusFilter,
+              label: 'All Plots',
+              keyword: 'Complete Project Layout',
+              count: stats.total,
+              pct: 100,
+              baseClass: 'from-[#162C44] to-[#0F2438] border-[#64748B]/40 text-white',
+              activeRing: 'ring-2 ring-[#DFB457] shadow-[0_12px_28px_-8px_rgba(223,180,87,0.45)] -translate-y-0.5',
+              barClass: 'bg-[#DFB457]',
+              subClass: 'text-[#CBD5E1]',
+            },
+            {
+              id: 'available' as StatusFilter,
+              label: 'Available',
+              keyword: 'Open to Book · Ready Now',
+              count: stats.available,
+              pct: Math.round((stats.available / stats.total) * 100),
+              baseClass: 'from-[#059669] to-[#047857] border-[#6EE7B7]/60 text-white',
+              activeRing: 'ring-2 ring-[#A7F3D0] shadow-[0_12px_28px_-8px_rgba(16,185,129,0.55)] -translate-y-0.5',
+              barClass: 'bg-[#A7F3D0]',
+              subClass: 'text-[#D1FAE5]',
+            },
+            {
+              id: 'reserved' as StatusFilter,
+              label: 'Reserved',
+              keyword: 'On Hold · Token Paid',
+              count: stats.reserved,
+              pct: Math.round((stats.reserved / stats.total) * 100),
+              baseClass: 'from-[#D97706] to-[#B45309] border-[#FDE68A]/60 text-white',
+              activeRing: 'ring-2 ring-[#FDE68A] shadow-[0_12px_28px_-8px_rgba(245,158,11,0.5)] -translate-y-0.5',
+              barClass: 'bg-[#FEF3C7]',
+              subClass: 'text-[#FEF3C7]',
+            },
+            {
+              id: 'sold' as StatusFilter,
+              label: 'Sold',
+              keyword: 'Allotted · Completed',
+              count: stats.sold,
+              pct: Math.round((stats.sold / stats.total) * 100),
+              baseClass: 'from-[#DC2626] to-[#991B1B] border-[#FCA5A5]/50 text-white',
+              activeRing: 'ring-2 ring-[#FCA5A5] shadow-[0_12px_28px_-8px_rgba(239,68,68,0.5)] -translate-y-0.5',
+              barClass: 'bg-[#FECACA]',
+              subClass: 'text-[#FEE2E2]',
+            },
+          ]).map((card) => {
+            const isActive = statusFilter === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setStatusFilter(card.id)}
+                className={`text-left rounded-2xl bg-gradient-to-br border p-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
+                  card.baseClass
+                } ${isActive ? card.activeRing : 'opacity-90 hover:opacity-100'}`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider">{card.label}</span>
+                  <span className="font-mono-num text-xs font-semibold opacity-90">{card.pct}%</span>
+                </div>
+                <p className="font-mono-num text-2xl sm:text-3xl font-extrabold mt-1 leading-none">
+                  {card.count}
+                </p>
+                <p className={`text-[11px] font-medium mt-1.5 ${card.subClass}`}>{card.keyword}</p>
+                <div className="w-full h-1.5 rounded-full bg-black/25 mt-3 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${card.barClass}`}
+                    style={{ width: `${card.pct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Project -> Block Hierarchy Navigator (e.g., 4 Blocks covering all 100 or 200 Plots) */}
+        <div className="mb-4 rounded-2xl bg-[#0D1E2E] border border-[#C9A24B]/25 p-3 flex flex-wrap items-center gap-2">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#E8C675] px-2 shrink-0">
+            Hierarchy: {project.name.replace('EDR ', '')} →
+          </span>
+          <button
+            type="button"
+            onClick={() => setBlockFilter('all')}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap ${
+              blockFilter === 'all'
+                ? 'bg-[#DFB457] text-[#0B1726] shadow-sm'
+                : 'bg-white/[0.06] text-[#CBD5E1] hover:bg-white/[0.12]'
+            }`}
+          >
+            All 4 Blocks ({stats.total})
+          </button>
+          {blockGroups.map((bg) => {
+            const bOpen = bg.plots.filter((p) => p.status === 'available').length;
+            const isSel = blockFilter === bg.key;
+            return (
+              <button
+                key={bg.key}
+                type="button"
+                onClick={() => {
+                  setBlockFilter(bg.key);
+                  setExpandedBlocks((prev) => ({ ...prev, [bg.key]: true }));
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                  isSel
+                    ? 'bg-[#059669] text-white ring-1 ring-[#6EE7B7]'
+                    : 'bg-white/[0.06] text-[#CBD5E1] hover:bg-white/[0.12]'
+                }`}
+              >
+                <span>{bg.name}</span>
+                <span className={`font-mono-num text-[10px] ${isSel ? 'text-[#D1FAE5]' : 'text-[#6EE7B7]'}`}>
+                  {bOpen} open
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Easy-to-Use Filter Bar (Search + Shape + Facing + Status) */}
@@ -455,18 +600,30 @@ export function PlotMasterplan3D({
                   <button
                     type="button"
                     onClick={() => switchViewMode('flat')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       viewMode === 'flat'
                         ? 'bg-[#DFB457] text-[#0B1726]'
                         : 'text-[#CBD5E1] hover:text-white'
                     }`}
                   >
-                    Brochure Sheet
+                    Layout Map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchViewMode('list')}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                      viewMode === 'list'
+                        ? 'bg-[#0284C7] text-white'
+                        : 'text-[#CBD5E1] hover:text-white'
+                    }`}
+                  >
+                    <List className="w-3 h-3" />
+                    Hierarchy List
                   </button>
                   <button
                     type="button"
                     onClick={() => switchViewMode('3d')}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                       viewMode === '3d'
                         ? 'bg-[#0D6B57] text-white'
                         : 'text-[#CBD5E1] hover:text-white'
@@ -528,7 +685,160 @@ export function PlotMasterplan3D({
               </div>
             </div>
 
-            {/* Layout Canvas */}
+            {/* Layout Canvas OR Grouped Hierarchy List */}
+            {viewMode === 'list' ? (
+              <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+                {blockGroups
+                  .filter((bg) => blockFilter === 'all' || bg.key === blockFilter)
+                  .map((bg) => {
+                    const visiblePlots = bg.plots.filter(matchesFilter);
+                    const bOpen = bg.plots.filter((p) => p.status === 'available').length;
+                    const bHeld = bg.plots.filter((p) => p.status === 'reserved').length;
+                    const bSold = bg.plots.filter((p) => p.status === 'sold').length;
+                    const isOpen = expandedBlocks[bg.key] || blockFilter !== 'all' || hasActiveFilter;
+                    return (
+                      <div
+                        key={bg.key}
+                        className="rounded-xl border border-[#CBD5E1]/20 bg-[#0A1927] overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleBlockExpand(bg.key)}
+                          className="w-full px-4 py-3 bg-gradient-to-r from-[#0F2438] via-[#14304A] to-[#0E3F39] hover:brightness-110 transition-all flex flex-wrap items-center justify-between gap-3 cursor-pointer text-left"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {isOpen ? (
+                              <ChevronDown className="w-4 h-4 text-[#E8C675] shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-[#E8C675] shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-white truncate">
+                                {bg.name}{' '}
+                                <span className="font-mono-num text-xs font-normal text-[#CBD5E1]">
+                                  (#{bg.plots[0].plotNumber}–#{bg.plots[bg.plots.length - 1].plotNumber})
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-[#94A3B8]">
+                                Showing {visiblePlots.length} of {bg.plots.length} plots
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] font-mono-num font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-[#059669]/25 text-[#6EE7B7] border border-[#6EE7B7]/30">
+                              {bOpen} Open
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-[#D97706]/25 text-[#FDE68A] border border-[#FDE68A]/30">
+                              {bHeld} Held
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-[#DC2626]/25 text-[#FCA5A5] border border-[#FCA5A5]/30">
+                              {bSold} Sold
+                            </span>
+                          </div>
+                        </button>
+
+                        {isOpen && (
+                          <div className="overflow-x-auto">
+                            {visiblePlots.length === 0 ? (
+                              <p className="py-5 px-4 text-xs text-[#94A3B8] text-center">
+                                No plots in {bg.name} match your active filters.
+                              </p>
+                            ) : (
+                              <table className="w-full text-left text-xs border-collapse">
+                                <thead>
+                                  <tr className="bg-[#0F2438]/70 text-[#E8C675] text-[10px] uppercase tracking-wider border-b border-white/10">
+                                    <th className="py-2 px-3">Plot #</th>
+                                    <th className="py-2 px-3">Shape &amp; Facing</th>
+                                    <th className="py-2 px-3">Size (Sq.Ft / Yds)</th>
+                                    <th className="py-2 px-3 text-right">Total Cost</th>
+                                    <th className="py-2 px-3">Status</th>
+                                    <th className="py-2 px-3 text-right">Quick Action</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5">
+                                  {visiblePlots.map((pl) => {
+                                    const isSelected = activePlot.id === pl.id;
+                                    return (
+                                      <tr
+                                        key={pl.id}
+                                        onClick={() => setLockedPlot(pl)}
+                                        className={`cursor-pointer transition-all duration-150 ${
+                                          isSelected
+                                            ? 'bg-[#0D6B57]/35 text-white'
+                                            : 'hover:bg-white/[0.08] text-[#E2E8F0]'
+                                        }`}
+                                      >
+                                        <td className="py-2.5 px-3 font-mono-num font-bold text-white whitespace-nowrap">
+                                          #{pl.plotNumber}
+                                        </td>
+                                        <td className="py-2.5 px-3 whitespace-nowrap">
+                                          <span className="font-semibold text-white">{pl.facing}</span>
+                                          <span className="text-[#94A3B8] ml-1.5">· {pl.shapeLabel}</span>
+                                        </td>
+                                        <td className="py-2.5 px-3 font-mono-num whitespace-nowrap text-[#CBD5E1]">
+                                          {pl.areaSqFt.toLocaleString('en-IN')} sft ({pl.areaSqYds} yds)
+                                        </td>
+                                        <td className="py-2.5 px-3 text-right font-mono-num font-bold text-[#F0D284] whitespace-nowrap">
+                                          {formatINR(pl.totalCost)}
+                                        </td>
+                                        <td className="py-2.5 px-3 whitespace-nowrap">
+                                          <span
+                                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                              pl.status === 'available'
+                                                ? 'bg-[#059669] text-white'
+                                                : pl.status === 'reserved'
+                                                ? 'bg-[#D97706] text-white'
+                                                : 'bg-[#DC2626] text-white'
+                                            }`}
+                                          >
+                                            {pl.status === 'available'
+                                              ? 'Available'
+                                              : pl.status === 'reserved'
+                                              ? 'Reserved'
+                                              : 'Sold'}
+                                          </span>
+                                        </td>
+                                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setLockedPlot(pl);
+                                              setBrochureModalPlot(pl);
+                                            }}
+                                            className="px-2.5 py-1 rounded-md text-[10.5px] font-semibold bg-white/10 hover:bg-[#DFB457] hover:text-[#0B1726] text-white transition-colors cursor-pointer mr-1"
+                                          >
+                                            Sketch
+                                          </button>
+                                          {pl.status !== 'sold' && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                onBookPlotAmount(
+                                                  pl.totalCost,
+                                                  `Plot #${pl.plotNumber} · ${project.name}`
+                                                );
+                                              }}
+                                              className="px-2.5 py-1 rounded-md text-[10.5px] font-semibold bg-[#059669] hover:bg-[#10B981] text-white transition-colors cursor-pointer"
+                                            >
+                                              Book
+                                            </button>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
             <div
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
@@ -605,6 +915,7 @@ export function PlotMasterplan3D({
                 </div>
               </div>
             </div>
+            )}
 
             {/* Clear Brochure Legend */}
             <div className="px-5 py-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs text-[#CBD5E1]">

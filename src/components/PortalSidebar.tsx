@@ -239,19 +239,21 @@ export function PortalSidebar({
                       onSelect(item.id);
                       if (isMobileDrawer) onCloseMobile();
                     }}
-                    title={isCompact ? item.label : undefined}
+                    aria-label={item.label}
                     className={`group relative w-full flex items-center ${
                       isCompact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3 py-2.5'
-                    } rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer text-left ${
+                    } rounded-xl text-sm font-medium border transition-all duration-200 ease-out cursor-pointer text-left will-change-transform ${
                       isActive
-                        ? 'bg-gradient-to-r from-[#0F2438] via-[#0D5B4B] to-[#0D6B57] text-white border border-[#C9A24B]/35 shadow-[0_8px_20px_-8px_rgba(13,107,87,0.85)]'
-                        : 'text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white'
+                        ? 'bg-gradient-to-r from-[#0F2438] via-[#0D5B4B] to-[#0D6B57] text-white border-[#C9A24B]/45 shadow-[0_10px_24px_-8px_rgba(13,107,87,0.85)]'
+                        : `text-[#CBD5E1] border-transparent hover:bg-white/[0.09] hover:text-white hover:border-[#E8C675]/30 hover:shadow-[0_8px_18px_-10px_rgba(232,198,117,0.45)] ${
+                            isCompact ? 'hover:scale-105' : 'hover:translate-x-1 hover:scale-[1.015]'
+                          }`
                     }`}
                   >
                     <span className={`inline-flex items-center min-w-0 ${isCompact ? '' : 'gap-3'}`}>
                       <span
-                        className={`shrink-0 transition-transform duration-150 ${
-                          isActive ? 'text-[#F6DC97]' : 'text-[#89A8A1] group-hover:text-white'
+                        className={`shrink-0 transition-transform duration-200 ease-out group-hover:scale-115 ${
+                          isActive ? 'text-[#F6DC97]' : 'text-[#89A8A1] group-hover:text-[#F0D284]'
                         }`}
                       >
                         {item.icon}
@@ -262,14 +264,25 @@ export function PortalSidebar({
                     </span>
 
                     {!isCompact && item.badge ? (
-                      <span className="font-mono-num text-[11px] font-semibold bg-[#DFB457] text-[#0B1726] px-2 py-0.5 rounded-full shrink-0">
+                      <span className="font-mono-num text-[11px] font-semibold bg-[#DFB457] text-[#0B1726] px-2 py-0.5 rounded-full shrink-0 transition-transform duration-200 group-hover:scale-105">
                         {item.badge}
                       </span>
                     ) : null}
 
                     {isCompact && item.badge ? (
-                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DFB457]" />
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DFB457] ring-2 ring-[#0C1D2E]" />
                     ) : null}
+
+                    {isCompact && (
+                      <span className="pointer-events-none opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 absolute left-full ml-3 z-50 px-3 py-1.5 rounded-lg bg-[#0C1D2E] border border-[#E8C675]/45 text-xs font-semibold text-white whitespace-nowrap shadow-xl flex items-center gap-2">
+                        <span>{item.label}</span>
+                        {item.badge ? (
+                          <span className="font-mono-num text-[10px] font-bold bg-[#DFB457] text-[#0B1726] px-1.5 py-0.5 rounded-full">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                    )}
                   </button>
                 );
               })}

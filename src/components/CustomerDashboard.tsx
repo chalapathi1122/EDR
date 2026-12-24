@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   CalendarClock,
   Check,
   Copy,
   Download,
+  FileText,
   Home,
   LayoutGrid,
   Menu,
@@ -19,8 +21,8 @@ import {
   formatINR,
   formatINRCompact,
   formatPaymentMode,
-  statusBadgeClass,
   statusLabel,
+  statusPillClass,
 } from '../lib/finance';
 import {
   fetchCustomerOwnPurchases,
@@ -31,15 +33,25 @@ import {
 } from '../lib/firestoreService';
 import type {
   Plot,
+  PlotStatus,
   ProgramSettings,
   Purchase,
   ReferralRewardRecord,
   TransactionRecord,
   UserProfile,
 } from '../lib/types';
+import { buildCustomerReminders } from '../lib/notifications';
+import { MarketingBrochureModal } from './MarketingBrochureModal';
+import { NotificationCenterModal } from './NotificationCenterModal';
 import { PayoutScheduleModal } from './PayoutScheduleModal';
 import { PortalSidebar, type SidebarNavItem } from './PortalSidebar';
 import { PurchaseModal } from './PurchaseModal';
+
+const TABLE_HEAD_ROW =
+  'bg-gradient-to-r from-[#0F2438] via-[#132C44] to-[#0E3F39] text-white text-[11px] font-semibold uppercase tracking-wider';
+const TABLE_ROW_ALT =
+  'odd:bg-white even:bg-[#F5F8F7] hover:bg-[#E9F4F1]/65 transition-colors';
+const formatSno = (idx: number) => String(idx + 1).padStart(2, '0');
 
 interface CustomerDashboardProps {
   profile: UserProfile;
@@ -76,6 +88,9 @@ export function CustomerDashboard({
   const [toast, setToast] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [brochureOpen, setBrochureOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [plotFilter, setPlotFilter] = useState<'all' | PlotStatus>('all');
   const toastTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -157,6 +172,16 @@ export function CustomerDashboard({
   const totalRefEarned = referrals
     .filter((r) => r.status !== 'cancelled')
     .reduce((s, r) => s + r.bonusAmount, 0);
+  const openPlotsCount = plots.filter((p) => p.status === 'available').length;
+  const reservedPlotsCount = plots.filter((p) => p.status === 'reserved').length;
+  const soldPlotsCount = plots.filter((p) => p.status === 'sold').length;
+  const filteredPlots = plots.filter((p) => plotFilter === 'all' || p.status === plotFilter);
+  const customerReminders = buildCustomerReminders({
+    profile,
+    purchases,
+    referrals,
+    settings,
+  });
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -228,7 +253,28 @@ export function CustomerDashboard({
               <span className="truncate">{activeNavLabel}</span>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Open notifications and reminders"
+              className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[#CBD5E1] text-[#0F2438] hover:border-[#0D6B57] hover:bg-[#F1F5F9] cursor-pointer whitespace-nowrap"
+            >
+              <Bell className="w-3.5 h-3.5 text-[#0D6B57]" />
+              <span className="hidden sm:inline">Alerts</span>
+              {customerReminders.length > 0 && (
+                <span className="font-mono-num text-[10px] font-bold bg-[#0D6B57] text-white px-1.5 py-0.5 rounded-full leading-none">
+                  {customerReminders.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBrochureOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold edr-btn-gold whitespace-nowrap cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" /> Brochure PDF
+            </button>
             <button
               type="button"
               onClick={() => setBookingPlot(null)}
@@ -295,21 +341,31 @@ export function CustomerDashboard({
               </div>
 
               {/* Referral Link Bar */}
-              <div className="edr-surface rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="edr-surface rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border border-[#CBD5E1]">
                 <div>
                   <p className="text-xs text-[#0D6B57] font-semibold mb-1">
                     Earn {settings.referralL1Rate}% L1 · {settings.referralL2Rate}% L2 Referral Rewards
                   </p>
                   <p className="font-mono-num text-sm text-[#0F1D1B] break-all">{referralUrl}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyText(referralUrl, 'ref')}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium border border-[#DCE5E1] hover:border-[#0D6B57] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {copiedKey === 'ref' ? <Check className="w-3.5 h-3.5 text-[#0D6B57]" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'ref' ? 'Copied Link' : 'Copy Referral Link'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => copyText(referralUrl, 'ref')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold border border-[#DCE5E1] bg-white hover:border-[#0D6B57] whitespace-nowrap cursor-pointer"
+                  >
+                    {copiedKey === 'ref' ? <Check className="w-3.5 h-3.5 text-[#0D6B57]" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedKey === 'ref' ? 'Copied Link' : 'Copy Link'}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`Explore DTCP/HMDA/TUDA/RERA approved plots with EDR GROUPS PVT LTD. Join using my referral link: ${referralUrl}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#25D366] hover:bg-[#20BD5A] text-white whitespace-nowrap"
+                  >
+                    <Share2 className="w-3.5 h-3.5" /> WhatsApp Invite
+                  </a>
+                </div>
               </div>
 
               {/* Purchases Preview */}
@@ -338,37 +394,39 @@ export function CustomerDashboard({
                     </button>
                   </div>
                 ) : (
-                  <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto">
+                  <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="bg-[#F8F9FA] border-b border-[#E2E6E4] text-xs font-medium text-[#4A5754]">
-                          <th className="py-3 px-4">Code</th>
-                          <th className="py-3 px-4">Plot</th>
-                          <th className="py-3 px-4 text-right">Amount</th>
-                          <th className="py-3 px-4 text-right">Monthly Payout</th>
-                          <th className="py-3 px-4">Progress</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Schedule</th>
+                        <tr className={TABLE_HEAD_ROW}>
+                          <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
+                          <th className="py-3.5 px-4">Code</th>
+                          <th className="py-3.5 px-4">Plot</th>
+                          <th className="py-3.5 px-4 text-right">Amount</th>
+                          <th className="py-3.5 px-4 text-right">Monthly Payout</th>
+                          <th className="py-3.5 px-4">Progress</th>
+                          <th className="py-3.5 px-4">Status</th>
+                          <th className="py-3.5 px-4 text-right">Schedule</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E2E6E4]">
-                        {purchases.map((pu) => (
-                          <tr key={pu.id} className="hover:bg-[#F8F9FA]/70">
-                            <td className="py-3 px-4 font-mono-num text-xs text-[#111C1A]">{pu.purchaseCode}</td>
-                            <td className="py-3 px-4 text-[#111C1A]">{pu.plotLabel}</td>
-                            <td className="py-3 px-4 text-right font-mono-num font-medium">{formatINR(pu.amount)}</td>
-                            <td className="py-3 px-4 text-right font-mono-num text-[#0F5C4D]">{formatINR(pu.monthlyPayout, true)}</td>
+                      <tbody className="divide-y divide-[#E2E8EE]">
+                        {purchases.map((pu, idx) => (
+                          <tr key={pu.id} className={TABLE_ROW_ALT}>
+                            <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
+                            <td className="py-3 px-4 font-mono-num text-xs font-bold text-[#0F2438]">{pu.purchaseCode}</td>
+                            <td className="py-3 px-4 font-medium text-[#0F2438]">{pu.plotLabel}</td>
+                            <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438]">{formatINR(pu.amount)}</td>
+                            <td className="py-3 px-4 text-right font-mono-num font-semibold text-[#0D6B57]">{formatINR(pu.monthlyPayout, true)}</td>
                             <td className="py-3 px-4 font-mono-num text-xs text-[#4A5754]">
                               {pu.monthsPaid}/{pu.payoutMonths} mo
                             </td>
-                            <td className={`py-3 px-4 text-xs ${statusBadgeClass(pu.status)}`}>
-                              {statusLabel(pu.status)}
+                            <td className="py-3 px-4">
+                              <span className={statusPillClass(pu.status)}>{statusLabel(pu.status)}</span>
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
                                 type="button"
                                 onClick={() => setSchedulePurchase(pu)}
-                                className="text-xs font-medium text-[#0F5C4D] hover:underline cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#0F2438]/25 text-[#0F2438] hover:bg-[#0F2438] hover:text-white transition-colors cursor-pointer"
                               >
                                 View {pu.coolingMonths + pu.payoutMonths}-Mo
                               </button>
@@ -399,37 +457,69 @@ export function CustomerDashboard({
                 </button>
               </div>
 
+              {/* Colorful Status Filter Cards */}
+              {plots.length > 0 && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  {([
+                    { id: 'all' as const, label: 'All Plots', sub: 'Full Inventory', count: plots.length, cls: 'from-[#0F2438] to-[#1B3A57] border-[#334E68]', ring: 'ring-2 ring-[#DFB457]' },
+                    { id: 'available' as const, label: 'Available', sub: 'Open to Book', count: openPlotsCount, cls: 'from-[#059669] to-[#047857] border-[#6EE7B7]', ring: 'ring-2 ring-[#6EE7B7]' },
+                    { id: 'reserved' as const, label: 'Reserved', sub: 'On Hold', count: reservedPlotsCount, cls: 'from-[#D97706] to-[#B45309] border-[#FDE68A]', ring: 'ring-2 ring-[#FDE68A]' },
+                    { id: 'sold' as const, label: 'Sold', sub: 'Allotted', count: soldPlotsCount, cls: 'from-[#DC2626] to-[#991B1B] border-[#FCA5A5]', ring: 'ring-2 ring-[#FCA5A5]' },
+                  ]).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setPlotFilter(c.id)}
+                      className={`text-left rounded-2xl bg-gradient-to-br border text-white p-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg cursor-pointer ${c.cls} ${
+                        plotFilter === c.id ? `${c.ring} shadow-lg -translate-y-0.5` : 'opacity-90 hover:opacity-100'
+                      }`}
+                    >
+                      <p className="text-[10.5px] font-bold uppercase tracking-wider">{c.label}</p>
+                      <p className="font-mono-num text-2xl font-extrabold mt-1 leading-none">{c.count}</p>
+                      <p className="text-[11px] opacity-85 mt-1">{c.sub}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {plots.length === 0 ? (
-                <div className="bg-white border border-[#E2E6E4] p-10 text-center">
+                <div className="bg-white border border-[#E2E6E4] rounded-2xl p-10 text-center">
                   <p className="text-sm text-[#4A5754] mb-4">
-                    Plot inventory is currently empty. You can still submit a custom plot allocation request for any amount from ₹1 Lakh to ₹10 Crore.
+                    Plot inventory is currently empty. You can still submit a custom plot allocation request for any amount from {formatINRCompact(settings.minInvestment)} to {formatINRCompact(settings.maxInvestment)}.
                   </p>
                   <button
                     type="button"
                     onClick={() => setBookingPlot(null)}
-                    className="px-5 py-2.5 text-sm font-medium bg-[#0F5C4D] text-white cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold edr-btn-primary cursor-pointer"
                   >
                     Request Custom Plot Allocation
                   </button>
                 </div>
+              ) : filteredPlots.length === 0 ? (
+                <div className="bg-white border border-[#E2E6E4] rounded-2xl p-10 text-center text-sm text-[#4A5754]">
+                  No plots match the selected status filter.
+                </div>
               ) : (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {plots.map((plot) => (
-                    <article key={plot.id} className="edr-surface edr-surface-hover rounded-2xl overflow-hidden flex flex-col">
-                      <div className="aspect-[4/3] bg-[#162624] overflow-hidden">
+                  {filteredPlots.map((plot) => (
+                    <article key={plot.id} className="edr-surface edr-surface-hover rounded-2xl overflow-hidden flex flex-col border border-[#CBD5E1]">
+                      <div className="aspect-[4/3] bg-[#162624] overflow-hidden relative">
                         <img
                           src={ESTATE_IMAGES[plot.imageKey] || ESTATE_IMAGES.emerald_enclave}
                           alt={plot.projectName}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
                         />
+                        <span className={`absolute top-3 right-3 shadow-md ${statusPillClass(plot.status)}`}>
+                          {statusLabel(plot.status)}
+                        </span>
                       </div>
                       <div className="p-5 flex-1 flex flex-col justify-between">
                         <div>
                           <div className="text-xs text-[#4A5754] mb-1">
                             {plot.approval} · {plot.facing} · {plot.areaSqYds} Sq.Yds
                           </div>
-                          <h3 className="font-display text-lg font-semibold text-[#111C1A]">
+                          <h3 className="font-display text-lg font-semibold text-[#0F2438]">
                             {plot.plotNumber} · {plot.projectName}
                           </h3>
                           <p className="text-xs text-[#4A5754] mt-1 mb-3">{plot.location}</p>
@@ -440,19 +530,19 @@ export function CustomerDashboard({
                         <div className="pt-4 border-t border-[#E2E6E4] space-y-3">
                           <div className="flex justify-between text-xs">
                             <span className="text-[#4A5754]">Plot Price</span>
-                            <span className="font-mono-num font-semibold text-[#111C1A]">{formatINR(plot.price)}</span>
+                            <span className="font-mono-num font-bold text-[#0F2438]">{formatINR(plot.price)}</span>
                           </div>
                           <div className="flex justify-between text-xs">
                             <span className="text-[#4A5754]">Monthly Return (×{plot.payoutMonths})</span>
-                            <span className="font-mono-num font-semibold text-[#0F5C4D]">{formatINR(plot.monthlyPayout)}/mo</span>
+                            <span className="font-mono-num font-bold text-[#0D6B57]">{formatINR(plot.monthlyPayout)}/mo</span>
                           </div>
                           <button
                             type="button"
                             disabled={plot.status !== 'available'}
                             onClick={() => setBookingPlot(plot)}
-                            className="w-full py-2.5 text-xs font-medium bg-[#0F1B1A] hover:bg-[#0F5C4D] text-white disabled:bg-[#D4DBD7] disabled:text-[#4A5754] transition-colors cursor-pointer"
+                            className="w-full py-2.5 rounded-xl text-xs font-semibold edr-btn-primary disabled:bg-[#CBD5E1] disabled:text-[#475569] disabled:shadow-none disabled:hover:transform-none transition-colors cursor-pointer"
                           >
-                            {plot.status === 'available' ? 'Purchase This Plot' : statusLabel(plot.status)}
+                            {plot.status === 'available' ? 'Book This Plot' : statusLabel(plot.status)}
                           </button>
                         </div>
                       </div>
@@ -469,38 +559,40 @@ export function CustomerDashboard({
                   No purchases recorded yet.
                 </div>
               ) : (
-                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto">
+                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
-                      <tr className="bg-[#F8F9FA] border-b border-[#E2E6E4] text-xs font-medium text-[#4A5754]">
-                        <th className="py-3 px-4">Code</th>
-                        <th className="py-3 px-4">Plot</th>
-                        <th className="py-3 px-4">Payment Ref</th>
-                        <th className="py-3 px-4 text-right">Amount</th>
-                        <th className="py-3 px-4 text-right">Paid Out</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Action</th>
+                      <tr className={TABLE_HEAD_ROW}>
+                        <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
+                        <th className="py-3.5 px-4">Code</th>
+                        <th className="py-3.5 px-4">Plot</th>
+                        <th className="py-3.5 px-4">Payment Ref</th>
+                        <th className="py-3.5 px-4 text-right">Amount</th>
+                        <th className="py-3.5 px-4 text-right">Paid Out</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E6E4]">
-                      {purchases.map((pu) => (
-                        <tr key={pu.id} className="hover:bg-[#F8F9FA]/70">
-                          <td className="py-3 px-4 font-mono-num text-xs">{pu.purchaseCode}</td>
+                    <tbody className="divide-y divide-[#E2E8EE]">
+                      {purchases.map((pu, idx) => (
+                        <tr key={pu.id} className={TABLE_ROW_ALT}>
+                          <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
+                          <td className="py-3 px-4 font-mono-num text-xs font-bold text-[#0F2438]">{pu.purchaseCode}</td>
                           <td className="py-3 px-4">
-                            <p className="font-medium text-[#111C1A]">{pu.plotLabel}</p>
-                            <p className="text-[11px] text-[#4A5754]">
+                            <p className="font-semibold text-[#0F2438]">{pu.plotLabel}</p>
+                            <p className="text-[11px] text-[#64748B]">
                               {formatDateLabel(pu.createdAt)} · {formatPaymentMode(pu.paymentMode)}
                             </p>
                           </td>
-                          <td className="py-3 px-4 font-mono-num text-xs text-[#4A5754]">{pu.paymentReference}</td>
-                          <td className="py-3 px-4 text-right font-mono-num font-medium">{formatINR(pu.amount)}</td>
-                          <td className="py-3 px-4 text-right font-mono-num text-[#0F5C4D]">{formatINR(pu.totalPaidOut)}</td>
-                          <td className={`py-3 px-4 text-xs ${statusBadgeClass(pu.status)}`}>{statusLabel(pu.status)}</td>
+                          <td className="py-3 px-4 font-mono-num text-xs text-[#475569]">{pu.paymentReference}</td>
+                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438]">{formatINR(pu.amount)}</td>
+                          <td className="py-3 px-4 text-right font-mono-num font-semibold text-[#0D6B57]">{formatINR(pu.totalPaidOut)}</td>
+                          <td className="py-3 px-4"><span className={statusPillClass(pu.status)}>{statusLabel(pu.status)}</span></td>
                           <td className="py-3 px-4 text-right">
                             <button
                               type="button"
                               onClick={() => setSchedulePurchase(pu)}
-                              className="text-xs font-medium text-[#0F5C4D] hover:underline cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#0F2438]/25 text-[#0F2438] hover:bg-[#0F2438] hover:text-white transition-colors cursor-pointer"
                             >
                               {pu.coolingMonths + pu.payoutMonths}-Mo Schedule
                             </button>
@@ -547,30 +639,32 @@ export function CustomerDashboard({
                   No financial transactions recorded yet.
                 </div>
               ) : (
-                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto">
+                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
-                      <tr className="bg-[#F8F9FA] border-b border-[#E2E6E4] text-xs font-medium text-[#4A5754]">
-                        <th className="py-3 px-4">TX Code</th>
-                        <th className="py-3 px-4">Description</th>
-                        <th className="py-3 px-4">Reference</th>
-                        <th className="py-3 px-4 text-right">Amount</th>
-                        <th className="py-3 px-4">Status</th>
+                      <tr className={TABLE_HEAD_ROW}>
+                        <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
+                        <th className="py-3.5 px-4">TX Code</th>
+                        <th className="py-3.5 px-4">Description</th>
+                        <th className="py-3.5 px-4">Reference</th>
+                        <th className="py-3.5 px-4 text-right">Amount</th>
+                        <th className="py-3.5 px-4">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E6E4]">
-                      {transactions.map((t) => (
-                        <tr key={t.id}>
-                          <td className="py-3 px-4 font-mono-num text-xs text-[#111C1A]">{t.txCode}</td>
+                    <tbody className="divide-y divide-[#E2E8EE]">
+                      {transactions.map((t, idx) => (
+                        <tr key={t.id} className={TABLE_ROW_ALT}>
+                          <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
+                          <td className="py-3 px-4 font-mono-num text-xs font-bold text-[#0F2438]">{t.txCode}</td>
                           <td className="py-3 px-4">
-                            <p className="text-[#111C1A]">{t.description}</p>
-                            <p className="text-[11px] text-[#4A5754]">{formatDateLabel(t.createdAt)} · {formatPaymentMode(t.paymentMode)}</p>
+                            <p className="font-medium text-[#0F2438]">{t.description}</p>
+                            <p className="text-[11px] text-[#64748B]">{formatDateLabel(t.createdAt)} · {formatPaymentMode(t.paymentMode)}</p>
                           </td>
-                          <td className="py-3 px-4 font-mono-num text-xs text-[#4A5754]">{t.reference}</td>
-                          <td className={`py-3 px-4 text-right font-mono-num font-medium ${t.direction === 'credit' ? 'text-[#0F5C4D]' : 'text-[#111C1A]'}`}>
+                          <td className="py-3 px-4 font-mono-num text-xs text-[#475569]">{t.reference}</td>
+                          <td className={`py-3 px-4 text-right font-mono-num font-bold ${t.direction === 'credit' ? 'text-[#0D6B57]' : 'text-[#0F2438]'}`}>
                             {t.direction === 'credit' ? '+' : '-'}{formatINR(t.amount, !Number.isInteger(t.amount))}
                           </td>
-                          <td className={`py-3 px-4 text-xs ${statusBadgeClass(t.status)}`}>{statusLabel(t.status)}</td>
+                          <td className="py-3 px-4"><span className={statusPillClass(t.status)}>{statusLabel(t.status)}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -586,27 +680,60 @@ export function CustomerDashboard({
                   Share your code to earn {settings.referralL1Rate}% on direct approved purchases (L1) and {settings.referralL2Rate}% on indirect purchases (L2).
                 </p>
               </div>
-              <div className="grid md:grid-cols-2 gap-5">
-                <div className="edr-surface rounded-2xl p-6">
-                  <p className="text-xs text-[#51615D] mb-1">Your Referral Code</p>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono-num text-2xl font-semibold text-[#0F1D1B]">
-                      {profile.referralCode}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyText(profile.referralCode, 'code')}
-                      className="px-3.5 py-2 rounded-xl text-xs font-medium border border-[#DCE5E1] hover:border-[#0D6B57] cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      {copiedKey === 'code' ? <Check className="w-3.5 h-3.5 text-[#0D6B57]" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedKey === 'code' ? 'Copied' : 'Copy Code'}
-                    </button>
+              <div className="grid md:grid-cols-3 gap-5">
+                <div className="edr-surface rounded-2xl p-6 md:col-span-2 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs text-[#51615D] mb-1">Your Personal Referral Code</p>
+                      <span className="font-mono-num text-2xl font-bold text-[#0F1D1B]">
+                        {profile.referralCode}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyText(profile.referralCode, 'code')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-[#DCE5E1] bg-white hover:border-[#0D6B57] cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        {copiedKey === 'code' ? <Check className="w-3.5 h-3.5 text-[#0D6B57]" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedKey === 'code' ? 'Code Copied' : 'Copy Code'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(referralUrl, 'link')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#0B1726] hover:bg-[#13283F] text-white cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        {copiedKey === 'link' ? <Check className="w-3.5 h-3.5 text-[#6EE7B7]" /> : <Share2 className="w-3.5 h-3.5" />}
+                        {copiedKey === 'link' ? 'Link Copied' : 'Copy Invite Link'}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(`Explore DTCP/TUDA/HMDA/RERA verified plots with EDR GROUPS PVT LTD. Join using my referral link: ${referralUrl}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#25D366] hover:bg-[#20BD5A] text-white inline-flex items-center gap-1.5"
+                      >
+                        <Share2 className="w-3.5 h-3.5" /> WhatsApp Share
+                      </a>
+                    </div>
                   </div>
+                  <div className="p-2.5 rounded-xl bg-[#F4F6F8] border border-[#E2E8E5] text-[11px] font-mono-num text-[#4E5E6E] truncate">
+                    {referralUrl}
+                  </div>
+                  {profile.referredByCode && (
+                    <p className="text-[11px] text-[#51615D]">
+                      Joined via invite code <span className="font-mono-num font-semibold text-[#0D6B57]">{profile.referredByCode}</span>
+                    </p>
+                  )}
                 </div>
-                <div className="edr-surface rounded-2xl p-6">
-                  <p className="text-xs text-[#51615D] mb-1">Total Referral Bonuses</p>
-                  <p className="font-mono-num text-2xl font-semibold text-[#0D6B57]">
-                    {formatINR(totalRefEarned)}
+                <div className="edr-surface rounded-2xl p-6 flex flex-col justify-between">
+                  <div>
+                    <p className="text-xs text-[#51615D] mb-1">Total Referral Bonuses</p>
+                    <p className="font-mono-num text-3xl font-bold text-[#0D6B57]">
+                      {formatINR(totalRefEarned)}
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-[#51615D] mt-4">
+                    {referrals.length} reward {referrals.length === 1 ? 'record' : 'records'} · L1 {settings.referralL1Rate}% / L2 {settings.referralL2Rate}%
                   </p>
                 </div>
               </div>
@@ -615,27 +742,29 @@ export function CustomerDashboard({
                   No referral bonuses earned yet. Share your referral link with prospective plot buyers.
                 </div>
               ) : (
-                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto">
+                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
-                      <tr className="bg-[#F8F9FA] border-b border-[#E2E6E4] text-xs font-medium text-[#4A5754]">
-                        <th className="py-3 px-4">Referred Buyer</th>
-                        <th className="py-3 px-4">Tier</th>
-                        <th className="py-3 px-4 text-right">Purchase Value</th>
-                        <th className="py-3 px-4 text-right">Bonus</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4">UTR</th>
+                      <tr className={TABLE_HEAD_ROW}>
+                        <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
+                        <th className="py-3.5 px-4">Referred Buyer</th>
+                        <th className="py-3.5 px-4">Tier</th>
+                        <th className="py-3.5 px-4 text-right">Purchase Value</th>
+                        <th className="py-3.5 px-4 text-right">Bonus</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4">UTR</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E6E4]">
-                      {referrals.map((r) => (
-                        <tr key={r.id}>
-                          <td className="py-3 px-4 text-[#111C1A]">{r.referredName}</td>
+                    <tbody className="divide-y divide-[#E2E8EE]">
+                      {referrals.map((r, idx) => (
+                        <tr key={r.id} className={TABLE_ROW_ALT}>
+                          <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
+                          <td className="py-3 px-4 font-semibold text-[#0F2438]">{r.referredName}</td>
                           <td className="py-3 px-4 text-xs font-mono-num">L{r.level} · {r.ratePercent}%</td>
                           <td className="py-3 px-4 text-right font-mono-num">{formatINR(r.purchaseAmount)}</td>
-                          <td className="py-3 px-4 text-right font-mono-num font-semibold text-[#0F5C4D]">{formatINR(r.bonusAmount)}</td>
-                          <td className={`py-3 px-4 text-xs ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</td>
-                          <td className="py-3 px-4 font-mono-num text-xs text-[#4A5754]">{r.utrReference || '—'}</td>
+                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0D6B57]">{formatINR(r.bonusAmount)}</td>
+                          <td className="py-3 px-4"><span className={statusPillClass(r.status)}>{statusLabel(r.status)}</span></td>
+                          <td className="py-3 px-4 font-mono-num text-xs text-[#475569]">{r.utrReference || '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -718,6 +847,25 @@ export function CustomerDashboard({
           onUpdated={() => void loadData()}
         />
       )}
+
+      <MarketingBrochureModal
+        open={brochureOpen}
+        onClose={() => setBrochureOpen(false)}
+        profile={profile}
+        settings={settings}
+        plots={plots}
+        allowAgentOffersPage={false}
+        defaultIncludeAgentOffers={false}
+      />
+
+      <NotificationCenterModal
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        uid={profile.uid}
+        items={customerReminders}
+        title="My Alerts & Support Reminders"
+        subtitle="Check pending bookings, monthly payout schedules, or message EDR support instantly."
+      />
     </div>
   );
 }

@@ -46,12 +46,42 @@ export function isSafeImageUrl(url?: string | null): boolean {
   }
 }
 
+export function isVideoUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const clean = url.trim().split(/[?#]/)[0].toLowerCase();
+  return clean.endsWith('.mp4') || clean.endsWith('.webm') || clean.endsWith('.mov');
+}
+
 export interface SiteProjectOverride {
   imageUrl?: string;
+  videoUrl?: string;
+  statusTag?: string;
+  hidden?: boolean;
   name?: string;
   location?: string;
   pricePerSqFtRange?: string;
   description?: string;
+}
+
+export interface CustomSiteProject {
+  id: string;
+  name: string;
+  location: string;
+  corridor: string;
+  approval: string;
+  totalAcres: string;
+  totalPlots: string;
+  roadWidths: string;
+  pricePerSqFtRange: string;
+  priceRange: string;
+  areaRange: string;
+  possession: string;
+  statusTag: string;
+  description: string;
+  imageUrl: string;
+  videoUrl?: string;
+  hidden?: boolean;
+  map3DKey?: 'emerald_enclave' | 'sovereign_ridge' | 'lotus_courtyard' | 'tirumala_meadows' | 'golden_banyan' | 'crestwood_greens';
 }
 
 export interface SiteContent {
@@ -61,6 +91,8 @@ export interface SiteContent {
   siteVisitImageUrl?: string;
   clearTitleImageUrl?: string;
   projectOverrides?: Record<string, SiteProjectOverride>;
+  hiddenProjectIds?: string[];
+  customProjects?: CustomSiteProject[];
   updatedAt?: Timestamp;
 }
 
@@ -255,4 +287,22 @@ export interface InquiryRecord {
   status: InquiryStatus;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export type AuditCategory = 'users' | 'purchases' | 'plots' | 'finance' | 'inquiries' | 'system';
+
+export interface AuditLogRecord {
+  id: string;
+  action: string;
+  category: AuditCategory;
+  targetId: string;
+  targetLabel: string;
+  summary: string;
+  previousValue?: string;
+  newValue?: string;
+  reason?: string;
+  performedByUid: string;
+  performedByName: string;
+  performedByEmail: string;
+  createdAt?: Timestamp;
 }

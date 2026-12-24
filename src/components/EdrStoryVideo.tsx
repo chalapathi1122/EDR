@@ -82,7 +82,7 @@ const SCENES: VideoScene[] = [
     title: 'Inspect Every Plot Number in Real-Time 3D',
     subtitle:
       'Each project has its own bespoke 3D brochure showing exact plot measurements, facing, ₹/sq.ft rate, and availability colors.',
-    metric: '684',
+    metric: '740',
     metricLabel: '3D Plots Live',
     narration:
       'Every project comes with its own interactive 3D brochure so you can inspect facing, measurements, pricing per square foot, and real-time availability.',
@@ -453,7 +453,7 @@ export function EdrStoryVideo({ onSelectMode }: EdrStoryVideoProps) {
                 <p className="text-xs text-[#9DB6B0] mt-0.5">Active Developments</p>
               </div>
               <div>
-                <p className="font-mono-num text-2xl font-bold text-[#34D399]">684</p>
+                <p className="font-mono-num text-2xl font-bold text-[#34D399]">740</p>
                 <p className="text-xs text-[#9DB6B0] mt-0.5">Interactive 3D Plots</p>
               </div>
               <div>

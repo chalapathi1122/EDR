@@ -7,10 +7,10 @@ export const DEFAULT_PROGRAM_SETTINGS: Omit<ProgramSettings, 'updatedAt'> = {
   coolingMonths: 1,
   payoutMonths: 24,
   totalReturnPercent: 100,
-  silverCommissionRate: 3,
-  goldCommissionRate: 5,
-  platinumCommissionRate: 7,
-  referralL1Rate: 2,
+  silverCommissionRate: 2,
+  goldCommissionRate: 3,
+  platinumCommissionRate: 4,
+  referralL1Rate: 1,
   referralL2Rate: 0.5,
   bankName: '',
   accountName: 'EDR GROUPS PVT LTD',
@@ -78,7 +78,7 @@ export function getCashbackBreakdown(
   coolingMonths = 1,
   payoutMonths = 24,
   totalReturnPercent = 100,
-  referralRatePercent = 2
+  referralRatePercent = 1
 ): CashbackBreakdown {
   const safeCooling = Math.max(0, Math.min(12, Math.round(Number.isFinite(coolingMonths) ? coolingMonths : 1)));
   const safePayoutMonths = Math.max(1, Math.min(60, Math.round(Number.isFinite(payoutMonths) ? payoutMonths : 24)));
@@ -277,6 +277,66 @@ export function statusLabel(status: string): string {
       return 'Closed';
     default:
       return status;
+  }
+}
+
+export function formatDateTimeLabel(dateValue?: string | { toDate?: () => Date } | null): string {
+  if (!dateValue) return '—';
+  const parsed =
+    typeof dateValue === 'string'
+      ? new Date(dateValue)
+      : typeof dateValue.toDate === 'function'
+      ? dateValue.toDate()
+      : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return typeof dateValue === 'string' ? dateValue : '—';
+  return parsed.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+export function statusPillClass(status: string): string {
+  switch (status) {
+    case 'active':
+    case 'approved':
+    case 'paid':
+    case 'completed':
+    case 'available':
+    case 'converted':
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#0D6B57] border border-[#86EFAC]/70';
+    case 'pending':
+    case 'cooling':
+    case 'processing':
+    case 'reserved':
+    case 'contacted':
+    case 'new':
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]/80';
+    case 'rejected':
+    case 'hold':
+    case 'cancelled':
+    case 'failed':
+    case 'suspended':
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]/80';
+    case 'sold':
+    case 'closed':
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E2E8F0] text-[#334155] border border-[#CBD5E1]';
+    default:
+      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]';
+  }
+}
+
+export function tierBadgeClass(tier: string): string {
+  switch (tier) {
+    case 'platinum':
+      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#0F2438] text-[#E2E8F0] border border-[#94A3B8]/50';
+    case 'gold':
+      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#FBF3DC] text-[#8E6A1E] border border-[#C9A24B]/55';
+    default:
+      return 'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F1F5F9] text-[#475569] border border-[#CBD5E1]';
   }
 }
 

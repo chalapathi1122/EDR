@@ -6,19 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Coins,
-  FileCheck2,
+  Film,
   GalleryHorizontal,
-  Globe,
   HardHat,
   Home,
   Layers,
   LayoutGrid,
+  Mail,
   MapPin,
   Menu,
+  MessageSquare,
   Pause,
   Phone,
   Play,
-  ShieldCheck,
   Tag,
   TrendingUp,
   X,
@@ -29,9 +29,8 @@ import {
   type ProjectKey,
   type ShowcaseProject,
 } from '../lib/catalog';
-import { formatINRCompact } from '../lib/finance';
-import { fetchPlots, submitInquiry } from '../lib/firestoreService';
-import { isSafeImageUrl, type Plot, type ProgramSettings, type SiteContent, type UserProfile } from '../lib/types';
+import { submitInquiry } from '../lib/firestoreService';
+import { isSafeImageUrl, isVideoUrl, type ProgramSettings, type SiteContent, type UserProfile } from '../lib/types';
 import { BrandIdentitySection } from './BrandIdentitySection';
 import { EdrLogo } from './EdrLogo';
 import { EdrStoryVideo } from './EdrStoryVideo';
@@ -39,7 +38,6 @@ import { PlotMasterplan3D } from './PlotMasterplan3D';
 import { ProjectDetailsModal } from './ProjectDetailsModal';
 import { ReturnCalculator } from './ReturnCalculator';
 import { ScrollReveal } from './ScrollReveal';
-import { ScrollingMarquee } from './ScrollingMarquee';
 import { Tilt3DCard } from './Tilt3DCard';
 
 interface LandingPageProps {
@@ -79,23 +77,64 @@ export function LandingPage({
       : ESTATE_IMAGES.clear_title_docs;
 
   const displayProjects = useMemo<ShowcaseProject[]>(() => {
-    const overrides = siteContent?.projectOverrides;
-    if (!overrides) return SHOWCASE_PROJECTS;
-    return SHOWCASE_PROJECTS.map((proj) => {
+    const overrides = siteContent?.projectOverrides || {};
+    const hiddenSet = new Set(siteContent?.hiddenProjectIds || []);
+
+    const builtIn = SHOWCASE_PROJECTS.filter(
+      (proj) => !hiddenSet.has(proj.id) && overrides[proj.id]?.hidden !== true
+    ).map((proj) => {
       const ov = overrides[proj.id];
       if (!ov) return proj;
       return {
         ...proj,
         image: ov.imageUrl && isSafeImageUrl(ov.imageUrl) ? ov.imageUrl : proj.image,
+        videoUrl: ov.videoUrl && isSafeImageUrl(ov.videoUrl) ? ov.videoUrl : undefined,
+        statusTag: ov.statusTag || proj.statusTag,
         name: ov.name || proj.name,
         location: ov.location || proj.location,
         pricePerSqFtRange: ov.pricePerSqFtRange || proj.pricePerSqFtRange,
         description: ov.description || proj.description,
       };
     });
+
+    const custom: ShowcaseProject[] = (siteContent?.customProjects || [])
+      .filter((cp) => !cp.hidden && cp.name && isSafeImageUrl(cp.imageUrl))
+      .map((cp) => ({
+        id: cp.id,
+        name: cp.name,
+        location: cp.location || 'India Growth Corridor',
+        corridor: cp.corridor || 'Direct Highway Connectivity',
+        approval: cp.approval || 'DTCP & RERA Approved',
+        totalAcres: cp.totalAcres || '15 Acres',
+        totalPlots: cp.totalPlots || '60 Plots',
+        roadWidths: cp.roadWidths || '40 ft & 60 ft Blacktop Roads',
+        pricePerSqFtRange: cp.pricePerSqFtRange || 'On request',
+        priceRange: cp.priceRange || 'Flexible Plot Sizes',
+        areaRange: cp.areaRange || '150 – 400 Sq.Yds',
+        possession: cp.possession || 'Immediate Registration',
+        statusTag: cp.statusTag || 'New Launch',
+        description: cp.description || 'Approved clear-title plotted development by EDR GROUPS PVT LTD.',
+        fullSummary: cp.description || 'Approved clear-title plotted development by EDR GROUPS PVT LTD with transparent pricing and guided site visits.',
+        amenities: [
+          'Grand Entrance Pavilion with 24×7 Security',
+          'Wide Blacktop Internal Roads with Solar LED Lighting',
+          'Underground Electricity, Drainage & Water Lines',
+          'Landscaped Avenue Parks & Clear Plot Demarcation',
+        ],
+        highlights: [
+          { label: 'Approval', value: cp.approval || 'Approved' },
+          { label: 'Extent', value: cp.totalAcres || '—' },
+          { label: 'Inventory', value: cp.totalPlots || '—' },
+          { label: 'Possession', value: cp.possession || 'Ready' },
+        ],
+        image: cp.imageUrl,
+        videoUrl: cp.videoUrl && isSafeImageUrl(cp.videoUrl) ? cp.videoUrl : undefined,
+        map3DKey: cp.map3DKey || 'emerald_enclave',
+      }));
+
+    return [...builtIn, ...custom];
   }, [siteContent]);
 
-  const [livePlots, setLivePlots] = useState<Plot[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDetailsProject, setActiveDetailsProject] = useState<ShowcaseProject | null>(null);
   const [selected3DProject, setSelected3DProject] = useState<ProjectKey>('emerald_enclave');
@@ -125,12 +164,14 @@ export function LandingPage({
   // Header scroll polish & hero 3D parallax state
   const [isScrolled, setIsScrolled] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [activeSection, setActiveSection] = useState<string>('developments');
+  const [activeSection, setActiveSection] = useState<string>('foundation');
   const [heroParallax, setHeroParallax] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    void fetchPlots().then((items) => setLivePlots(items.slice(0, 6)));
-  }, []);
+    if (displayProjects.length > 0 && !displayProjects.some((p) => p.name === inqProject)) {
+      setInqProject(displayProjects[0].name);
+    }
+  }, [displayProjects, inqProject]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -142,8 +183,8 @@ export function LandingPage({
       );
       setScrollProgress(Math.min(100, Math.max(0, (y / docHeight) * 100)));
 
-      const ids = ['developments', 'why-edr', 'gallery', 'masterplan-3d', 'calculator', 'referral', 'buy-sell', 'foundation', 'contact'];
-      let current = 'developments';
+      const ids = ['foundation', 'developments', 'masterplan-3d', 'calculator', 'referral', 'buy-sell', 'contact'];
+      let current = 'foundation';
       for (const id of ids) {
         const el = document.getElementById(id);
         if (el) {
@@ -174,7 +215,7 @@ export function LandingPage({
 
   useEffect(() => {
     const el = carouselRef.current;
-    if (!el || projectsViewMode !== 'carousel') return;
+    if (!el || projectsViewMode !== 'carousel' || displayProjects.length === 0) return;
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -187,7 +228,7 @@ export function LandingPage({
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
-      if (el) {
+      if (el && displayProjects.length > 0) {
         const halfWidth = el.scrollWidth / 2;
         if (halfWidth > 0) {
           el.scrollLeft += speedPxPerSec * dt;
@@ -236,9 +277,11 @@ export function LandingPage({
         dragStateRef.current.startScrollLeft += halfWidth;
         el.scrollLeft += halfWidth;
       }
-      const cardSpan = halfWidth / displayProjects.length;
-      if (cardSpan > 0) {
-        setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % displayProjects.length);
+      if (displayProjects.length > 0) {
+        const cardSpan = halfWidth / displayProjects.length;
+        if (cardSpan > 0) {
+          setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % displayProjects.length);
+        }
       }
     }
   };
@@ -268,7 +311,7 @@ export function LandingPage({
 
   const jumpToCarouselProject = (idx: number) => {
     const el = carouselRef.current;
-    if (!el) return;
+    if (!el || displayProjects.length === 0) return;
     const halfWidth = el.scrollWidth / 2;
     const cardSpan = halfWidth / displayProjects.length;
     el.scrollTo({ left: idx * cardSpan, behavior: 'smooth' });
@@ -277,7 +320,7 @@ export function LandingPage({
 
   const scrollCarouselBy = (direction: -1 | 1) => {
     const el = carouselRef.current;
-    if (!el) return;
+    if (!el || displayProjects.length === 0) return;
     const halfWidth = el.scrollWidth / 2;
     const cardStep = halfWidth > 0 ? halfWidth / displayProjects.length : 520;
     if (direction === -1 && el.scrollLeft <= 12 && halfWidth > 0) {
@@ -345,70 +388,31 @@ export function LandingPage({
 
   return (
     <div className="min-h-screen bg-[#F4F6F8] text-[#0F1F2E]">
-      {/* Slim Executive Utility Strip */}
-      <div className="bg-gradient-to-r from-[#0A1624] via-[#0F2438] to-[#0A2622] text-[#CBD5E1] border-b border-[#C9A24B]/25 text-[11px] hidden sm:block">
-        <div className="max-w-7xl mx-auto px-6 h-9 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[#E8C675] font-medium whitespace-nowrap">
-              <Globe className="w-3.5 h-3.5 shrink-0" />
-              International Multi-Business Group · Land, Constructions &amp; Gold
-            </span>
-            <span className="text-white/20" aria-hidden="true">|</span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-              Verified Clear-Title &amp; Global Advisory
-            </span>
-          </div>
-          <div className="flex items-center gap-4 shrink-0">
-            <a
-              href="tel:+919160232405"
-              className="inline-flex items-center gap-1.5 font-mono-num text-white hover:text-[#E8C675] transition-colors whitespace-nowrap"
-            >
-              <Phone className="w-3 h-3 text-[#E8C675]" />
-              +91 91602 32405
-            </a>
-            <span className="text-white/20" aria-hidden="true">|</span>
-            <a
-              href="https://wa.me/919160232405"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-white hover:text-[#6EE7B7] transition-colors whitespace-nowrap font-medium"
-            >
-              <span className="w-4 h-4 rounded-full bg-[#25D366] text-white inline-flex items-center justify-center shrink-0">
-                <svg className="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.48 0 .12 5.36.12 11.94c0 2.1.55 4.16 1.6 5.97L0 24l6.26-1.64a11.9 11.9 0 0 0 5.8 1.48h.01c6.58 0 11.94-5.36 11.94-11.94 0-3.19-1.24-6.19-3.49-8.42zM12.06 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.72.97.99-3.63-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.86-9.89 9.86zm5.42-7.39c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z" />
-                </svg>
-              </span>
-              WhatsApp Desk
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {/* Executive Sticky Glass Navigation Header */}
+      {/* Clean 3-Zone Sticky Navigation Header */}
       <header
-        className={`sticky top-0 z-40 transition-all duration-300 ${
+        className={`sticky top-0 z-40 transition-all duration-200 ${
           isScrolled
-            ? 'bg-white/95 backdrop-blur-xl shadow-[0_14px_34px_-22px_rgba(11,25,23,0.35)] border-b border-[#DCE5E1]'
-            : 'bg-white/90 backdrop-blur-md border-b border-[#E2E8E5]'
+            ? 'bg-white/95 backdrop-blur-xl shadow-[0_12px_30px_-20px_rgba(15,36,56,0.28)] border-b border-[#D5DFDA]'
+            : 'bg-white/92 backdrop-blur-md border-b border-[#E2E8E5]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-6 h-[74px] flex items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-8">
+          {/* Zone 1: Single-line Brand Lockup */}
           <a
             href="#top"
-            className="whitespace-nowrap shrink-0 transition-transform duration-200 hover:scale-[1.02]"
+            className="whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 rounded-lg"
             aria-label="EDR GROUPS PVT LTD Home"
           >
-            <EdrLogo variant="light" />
+            <EdrLogo variant="light" inline />
           </a>
 
-          <nav className="hidden lg:flex items-center gap-6 text-[13.5px] font-medium text-[#4A5A56]" aria-label="Primary navigation">
+          {/* Zone 2: 5 concise single-line nav links */}
+          <nav className="hidden lg:flex items-center gap-7 text-[13.5px] font-medium text-[#475569]" aria-label="Primary navigation">
             {[
               { id: 'foundation', label: 'Divisions' },
               { id: 'developments', label: 'Projects' },
-              { id: 'why-edr', label: 'Why EDR' },
               { id: 'masterplan-3d', label: '3D Brochure' },
-              { id: 'buy-sell', label: 'Buy / Sell' },
+              { id: 'calculator', label: 'Return Plan' },
               { id: 'contact', label: 'Contact' },
             ].map((item) => (
               <a
@@ -426,13 +430,8 @@ export function LandingPage({
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <a
-              href="#contact"
-              className="hidden md:inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl border border-[#DCE5E1] text-[#0F1D1B] hover:border-[#0D6B57] hover:bg-[#E9F4F1]/70 transition-colors whitespace-nowrap shrink-0"
-            >
-              Site Visit
-            </a>
+          {/* Zone 3: Single Primary Action */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => (profile ? onOpenDashboard() : onOpenAuth('login'))}
@@ -445,7 +444,7 @@ export function LandingPage({
               type="button"
               aria-label="Toggle menu"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden p-2.5 rounded-xl border border-[#E2E8E5] text-[#0F1D1B] hover:bg-[#F4F6F5] cursor-pointer"
+              className="lg:hidden p-2.5 rounded-xl border border-[#DCE3EA] text-[#0F2438] hover:bg-[#F4F6F8] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -455,40 +454,34 @@ export function LandingPage({
         {/* Hairline scroll progress indicator */}
         <div className="h-[2px] w-full bg-transparent overflow-hidden" aria-hidden="true">
           <div
-            className="h-full bg-gradient-to-r from-[#0F2438] via-[#C9A24B] to-[#14B88A] transition-[width] duration-150 ease-out"
+            className="h-full bg-gradient-to-r from-[#0F2438] via-[#C9A24B] to-[#0D6B57] transition-[width] duration-150 ease-out"
             style={{ width: `${scrollProgress}%` }}
           />
         </div>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-t border-[#E2E8E5] px-6 py-4 space-y-1.5 shadow-xl">
-            <a href="#developments" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
+          <div className="lg:hidden bg-white border-t border-[#E2E8E5] px-6 py-4 space-y-1 shadow-xl">
+            <a href="#foundation" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
+              Divisions
+            </a>
+            <a href="#developments" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
               Projects
             </a>
-            <a href="#why-edr" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
-              Why Choose EDR (Video)
-            </a>
-            <a href="#masterplan-3d" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
+            <a href="#masterplan-3d" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
               3D Brochure
             </a>
-            <a href="#foundation" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
-              Our Divisions
+            <a href="#calculator" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
+              Return Plan
             </a>
-            <a href="#calculator" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
-              Optional Return Plan
-            </a>
-            <a href="#buy-sell" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
-              Buy or Sell Property
-            </a>
-            <a href="#referral" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
+            <a href="#referral" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
               2% Referral
             </a>
-            <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F5]">
+            <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 text-sm font-medium rounded-xl px-3 hover:bg-[#F4F6F8]">
               Contact &amp; Site Visit
             </a>
-            <div className="pt-2 border-t border-[#E2E8E5] flex items-center justify-between text-xs text-[#51615D] px-3 py-2">
+            <div className="pt-2 border-t border-[#E2E8E5] flex items-center justify-between text-xs text-[#475569] px-3 py-2">
               <a href="tel:+919160232405" className="font-mono-num font-semibold text-[#0D6B57]">+91 91602 32405</a>
-              <span>Global &amp; India Desk</span>
+              <a href="https://wa.me/919160232405" target="_blank" rel="noreferrer" className="font-semibold text-[#15803D]">WhatsApp</a>
             </div>
             <button
               type="button"
@@ -497,7 +490,7 @@ export function LandingPage({
                 if (profile) onOpenDashboard();
                 else onOpenAuth('login');
               }}
-              className="w-full mt-1 py-3 text-sm font-semibold rounded-xl edr-btn-primary edr-btn-shimmer"
+              className="w-full mt-1 py-3 text-sm font-semibold rounded-xl edr-btn-primary edr-btn-shimmer cursor-pointer"
             >
               {profile ? 'Open Console' : 'Client Portal / Sign In'}
             </button>
@@ -519,12 +512,23 @@ export function LandingPage({
               transform: `translate3d(${heroParallax.x * -14}px, ${heroParallax.y * -10}px, 0) scale(1.04)`,
             }}
           >
-            <img
-              src={heroImage}
-              alt="EDR GROUPS PVT LTD aerial master-planned gated plotted community at golden hour"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center opacity-42 edr-kenburns"
-            />
+            {isVideoUrl(heroImage) ? (
+              <video
+                src={heroImage}
+                muted
+                loop
+                autoPlay
+                playsInline
+                className="w-full h-full object-cover object-center opacity-48"
+              />
+            ) : (
+              <img
+                src={heroImage}
+                alt="EDR GROUPS PVT LTD aerial master-planned gated plotted community at golden hour"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center opacity-42 edr-kenburns"
+              />
+            )}
           </div>
           <div className="absolute inset-0 bg-gradient-to-r from-[#071321]/95 via-[#0D2133]/82 to-[#092924]/56" />
           <div className="absolute inset-0 edr-grid-overlay opacity-45 pointer-events-none" />
@@ -534,8 +538,8 @@ export function LandingPage({
 
         <div className="relative max-w-7xl mx-auto px-6 py-20 lg:py-28 grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7">
-            <p className="edr-hero-place edr-delay-1 text-xs sm:text-sm font-semibold tracking-[0.14em] uppercase text-[#E8C675] mb-5">
-              EDR GROUPS PVT LTD · International Multi-Business Enterprise
+            <p className="edr-hero-place edr-delay-1 text-xs sm:text-sm font-medium text-[#E8C675] mb-4">
+              Tirupathi HQ · Hyderabad · Global Real Estate &amp; Trading Advisory
             </p>
             <h1 className="edr-hero-place edr-delay-2 font-display text-4xl sm:text-5xl lg:text-[3.7rem] font-bold leading-[1.07] tracking-tight text-white text-balance mb-6">
               Building enduring value across{' '}
@@ -643,7 +647,7 @@ export function LandingPage({
               <Tilt3DCard maxTilt={6} className="rounded-2xl h-full">
                 <div className="edr-bevel-card rounded-2xl p-6 h-full">
                   <p className="text-xs font-medium text-[#51615D]">Land Promoters</p>
-                  <p className="font-mono-num text-3xl font-bold text-[#0D6B57] mt-2">684+</p>
+                  <p className="font-mono-num text-3xl font-bold text-[#0D6B57] mt-2">740</p>
                   <p className="text-xs text-[#51615D] mt-1.5">Verified clear-title plots across 6 approved layouts</p>
                 </div>
               </Tilt3DCard>
@@ -676,8 +680,8 @@ export function LandingPage({
               <Tilt3DCard maxTilt={6} className="rounded-2xl h-full">
                 <div className="edr-bevel-card rounded-2xl p-6 h-full">
                   <p className="text-xs font-medium text-[#51615D]">Select Plot Offer</p>
-                  <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">Optional</p>
-                  <p className="text-xs text-[#51615D] mt-1.5">Limited-time 1+24 mo return plan &amp; {settings.referralL1Rate}% referral</p>
+                  <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">1+24 mo</p>
+                  <p className="text-xs text-[#51615D] mt-1.5">Optional 100% return plan &amp; {settings.referralL1Rate}% referral</p>
                 </div>
               </Tilt3DCard>
             </a>
@@ -685,20 +689,8 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Infinite Scrolling Group Ticker Ribbon */}
-      <ScrollingMarquee
-        variant="dark"
-        items={[
-          'EDR GROUPS PVT LTD',
-          'Land Promoters',
-          'Constructions',
-          'Gold & Silver',
-          'Bitcoin & Crypto',
-          'Global Trading',
-          'DTCP · HMDA · RERA Approved',
-          'International & NRI Desk',
-        ]}
-      />
+      {/* Five Business Divisions Showcase — placed high for instant group clarity */}
+      <BrandIdentitySection />
 
       {/* Signature Projects — Interactive Running Showcase + View All Grid */}
       <section id="developments" className="py-20 lg:py-24 edr-arch-grid-light overflow-hidden">
@@ -706,7 +698,7 @@ export function LandingPage({
           <div className="max-w-7xl mx-auto px-6 mb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0D6B57] mb-2">
-                Featured Developments · {SHOWCASE_PROJECTS.length} Unique Projects
+                Featured Developments · {displayProjects.length} {displayProjects.length === 1 ? 'Active Project' : 'Unique Projects'}
               </p>
               <h2 className="font-display text-3xl lg:text-5xl font-bold tracking-tight text-[#0F1D1B]">
                 Signature plotted communities
@@ -738,7 +730,7 @@ export function LandingPage({
                   }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
-                  View All ({SHOWCASE_PROJECTS.length})
+                  View All ({displayProjects.length})
                 </button>
               </div>
 
@@ -774,7 +766,19 @@ export function LandingPage({
           </div>
         </ScrollReveal>
 
-        {projectsViewMode === 'carousel' ? (
+        {displayProjects.length === 0 ? (
+          <div className="max-w-3xl mx-auto px-6">
+            <div className="edr-surface rounded-3xl p-10 text-center space-y-3 border-dashed border-[#CBD5E1]">
+              <Building2 className="w-8 h-8 text-[#0D6B57] mx-auto" />
+              <h3 className="font-display text-xl font-bold text-[#0F2438]">
+                New plotted communities releasing soon
+              </h3>
+              <p className="text-sm text-[#51615D]">
+                Call our advisory desk on +91 91602 32405 or explore our interactive 3D masterplans below for current plot availability.
+              </p>
+            </div>
+          </div>
+        ) : projectsViewMode === 'carousel' ? (
           <ScrollReveal variant="zoom-out" delay={60}>
             {/* Drag / Wheel / Click Auto-Running Showcase Track */}
             <div
@@ -810,21 +814,39 @@ export function LandingPage({
                   }}
                   className="group edr-carousel-card-3d relative shrink-0 w-[86vw] sm:w-[460px] lg:w-[540px] h-[430px] sm:h-[470px] rounded-3xl overflow-hidden bg-[#0C1C2C] shadow-[0_22px_50px_-24px_rgba(11,23,38,0.55)] border-2 border-[#CBD5E1]/25 hover:border-[#E8C675]/85 focus:outline-none focus:ring-2 focus:ring-[#E8C675] cursor-pointer"
                 >
-                  <img
-                    src={proj.image}
-                    alt={proj.name}
-                    draggable={false}
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover edr-photo-zoom pointer-events-none"
-                  />
+                  {proj.videoUrl || isVideoUrl(proj.image) ? (
+                    <video
+                      src={proj.videoUrl || proj.image}
+                      poster={proj.videoUrl ? proj.image : undefined}
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                      className="absolute inset-0 w-full h-full object-cover edr-photo-zoom pointer-events-none"
+                    />
+                  ) : (
+                    <img
+                      src={proj.image}
+                      alt={proj.name}
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover edr-photo-zoom pointer-events-none"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/95 via-[#0C2032]/48 to-[#071321]/42" />
 
                   <div className="relative z-10 flex items-center justify-between gap-3 px-6 pt-6 text-[11px] font-semibold tracking-wide text-white/95">
                     <span className="px-3 py-1 rounded-full bg-black/35 backdrop-blur-md border border-[#E8C675]/35 text-[#F0D284]">
                       {proj.statusTag} · {proj.approval}
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[10px] text-white/90">
-                      Click to Open
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-[10px] text-white/95">
+                      {proj.videoUrl || isVideoUrl(proj.image) ? (
+                        <>
+                          <Film className="w-3 h-3 text-[#F0D284]" /> Video Tour
+                        </>
+                      ) : (
+                        'Open Sidepanel'
+                      )}
                     </span>
                   </div>
 
@@ -912,7 +934,7 @@ export function LandingPage({
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold edr-glass-light border border-[#0D6B57]/35 hover:border-[#0D6B57] text-[#0F1D1B] hover:bg-[#E9F4F1] transition-all cursor-pointer"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-[#0D6B57]" />
-                View All {SHOWCASE_PROJECTS.length} Projects in Grid
+                View All {displayProjects.length} Projects in Grid
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -933,7 +955,7 @@ export function LandingPage({
                         : 'bg-white text-[#51615D] border-[#DCE5E1] hover:border-[#0D6B57]'
                     }`}
                   >
-                    {tag === 'ALL' ? `All (${SHOWCASE_PROJECTS.length})` : tag}
+                    {tag === 'ALL' ? `All (${displayProjects.length})` : tag}
                   </button>
                 ))}
               </div>
@@ -969,16 +991,35 @@ export function LandingPage({
                       className={`group edr-card-zoom h-full rounded-3xl overflow-hidden bg-white border-2 ${borderAccent} flex flex-col cursor-pointer`}
                     >
                       <div className="relative h-56 overflow-hidden bg-[#0C1C2C]">
-                        <img
-                          src={proj.image}
-                          alt={proj.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover edr-photo-zoom"
-                        />
+                        {proj.videoUrl || isVideoUrl(proj.image) ? (
+                          <video
+                            src={proj.videoUrl || proj.image}
+                            poster={proj.videoUrl ? proj.image : undefined}
+                            muted
+                            loop
+                            autoPlay
+                            playsInline
+                            className="w-full h-full object-cover edr-photo-zoom"
+                          />
+                        ) : (
+                          <img
+                            src={proj.image}
+                            alt={proj.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover edr-photo-zoom"
+                          />
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/85 via-transparent to-transparent" />
-                        <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-[#E8C675]/45 text-[11px] font-semibold text-[#F0D284]">
-                          {proj.statusTag}
-                        </span>
+                        <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                          <span className="px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-[#E8C675]/45 text-[11px] font-semibold text-[#F0D284]">
+                            {proj.statusTag}
+                          </span>
+                          {(proj.videoUrl || isVideoUrl(proj.image)) && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-[10px] font-semibold text-white">
+                              <Film className="w-3 h-3 text-[#F0D284]" /> Video
+                            </span>
+                          )}
+                        </div>
                         <p className="absolute bottom-3 left-4 right-4 text-[11px] font-medium text-white/95 inline-flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-[#E8C675] shrink-0" />
                           {proj.location}
@@ -1047,57 +1088,6 @@ export function LandingPage({
           </div>
         )}
 
-        <div className="max-w-7xl mx-auto px-6">
-
-          {livePlots.length > 0 && (
-            <div className="mt-14">
-              <div className="flex items-baseline justify-between gap-4 mb-5">
-                <h3 className="font-display text-2xl font-semibold text-[#0F1D1B]">
-                  Live Catalog Inventory
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
-                  className="text-xs font-semibold text-[#0D6B57] hover:underline cursor-pointer"
-                >
-                  Open Portal Inventory
-                </button>
-              </div>
-              <div className="edr-surface rounded-2xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className="bg-[#F8FAF9] border-b border-[#E2E8E5] text-xs font-semibold text-[#51615D]">
-                        <th className="py-3.5 px-5">Plot</th>
-                        <th className="py-3.5 px-4">Project</th>
-                        <th className="py-3.5 px-4">Area · Facing</th>
-                        <th className="py-3.5 px-4 text-right">Total Cost</th>
-                        <th className="py-3.5 px-4 text-right">Monthly Return (×24)</th>
-                        <th className="py-3.5 px-5">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EBF0EE]">
-                      {livePlots.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#F4F6F5]/70 transition-colors">
-                          <td className="py-3.5 px-5 font-mono-num font-semibold text-[#0F1D1B]">{p.plotNumber}</td>
-                          <td className="py-3.5 px-4 text-[#0F1D1B]">{p.projectName}</td>
-                          <td className="py-3.5 px-4 text-[#51615D]">{p.areaSqYds} Sq.Yds · {p.facing}</td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-semibold text-[#0F1D1B]">
-                            {formatINRCompact(p.price)}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono-num font-medium text-[#0D6B57]">
-                            {formatINRCompact(p.monthlyPayout)}/mo
-                          </td>
-                          <td className="py-3.5 px-5 text-xs capitalize text-[#0D6B57] font-semibold">{p.status}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </section>
 
       {/* Interactive Project Explainer Video — Why Choose EDR Groups */}
@@ -1128,12 +1118,16 @@ export function LandingPage({
             <ScrollReveal variant="zoom-pop" delay={0} className="h-full">
               <Tilt3DCard maxTilt={6} glare="gold" className="rounded-3xl h-full">
                 <div className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#C9A24B]/45 hover:border-[#C9A24B] shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]">
-                  <img
-                    src={clubhouseImage}
-                    alt="Gated community clubhouse pavilion and infinity pool at twilight"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
-                  />
+                  {isVideoUrl(clubhouseImage) ? (
+                    <video src={clubhouseImage} muted loop autoPlay playsInline className="absolute inset-0 w-full h-full object-cover edr-photo-zoom" />
+                  ) : (
+                    <img
+                      src={clubhouseImage}
+                      alt="Gated community clubhouse pavilion and infinity pool at twilight"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-6 text-white">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F0D284] mb-1.5">
@@ -1157,12 +1151,16 @@ export function LandingPage({
                   onClick={() => setInquiryType('visit')}
                   className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#0D6B57]/50 hover:border-[#14B88A] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
                 >
-                  <img
-                    src={siteVisitImage}
-                    alt="Family walking along a tree-lined residential layout during an EDR GROUPS PVT LTD site visit"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover object-top edr-photo-zoom"
-                  />
+                  {isVideoUrl(siteVisitImage) ? (
+                    <video src={siteVisitImage} muted loop autoPlay playsInline className="absolute inset-0 w-full h-full object-cover edr-photo-zoom" />
+                  ) : (
+                    <img
+                      src={siteVisitImage}
+                      alt="Family walking along a tree-lined residential layout during an EDR GROUPS PVT LTD site visit"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover object-top edr-photo-zoom"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-6 text-white">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6EE7B7] mb-1.5">
@@ -1186,12 +1184,16 @@ export function LandingPage({
                   href="#referral"
                   className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#94A3B8]/45 hover:border-[#CBD5E1] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
                 >
-                  <img
-                    src={clearTitleImage}
-                    alt="Clear-title real estate legal review folder, rolled survey drawings, and brass compass"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
-                  />
+                  {isVideoUrl(clearTitleImage) ? (
+                    <video src={clearTitleImage} muted loop autoPlay playsInline className="absolute inset-0 w-full h-full object-cover edr-photo-zoom" />
+                  ) : (
+                    <img
+                      src={clearTitleImage}
+                      alt="Clear-title real estate legal review folder, rolled survey drawings, and brass compass"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-6 text-white">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#CBD5E1] mb-1.5">
@@ -1209,18 +1211,18 @@ export function LandingPage({
             </ScrollReveal>
           </div>
 
-          {/* Glassmorphism 4-Column Engineering Standards CSS Grid */}
+          {/* Clean 4-Column Infrastructure Standards */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { code: 'INFRA 01', title: '80 ft & 40 ft Blacktop Roads', detail: 'Curbed avenues with granite plot boundaries', cls: 'edr-border-emerald', tag: 'text-[#0D6B57]' },
-              { code: 'INFRA 02', title: 'Underground Utilities', detail: 'Power, drainage & clean water lines pre-laid', cls: 'edr-border-navy', tag: 'text-[#0F2438]' },
-              { code: 'INFRA 03', title: 'Solar Parks & Avenue Trees', detail: 'Low-maintenance green buffers & lighting', cls: 'edr-border-gold', tag: 'text-[#8E6A1E]' },
-              { code: 'INFRA 04', title: '24×7 Gated Security', detail: 'Compound walls, entry arch & CCTV readiness', cls: 'edr-border-slate', tag: 'text-[#475569]' },
+              { step: '01.', title: '80 ft & 40 ft Blacktop Roads', detail: 'Curbed avenues with granite plot boundaries', cls: 'edr-border-emerald', tag: 'text-[#0D6B57]' },
+              { step: '02.', title: 'Underground Utilities', detail: 'Power, drainage & clean water lines pre-laid', cls: 'edr-border-navy', tag: 'text-[#0F2438]' },
+              { step: '03.', title: 'Solar Parks & Avenue Trees', detail: 'Low-maintenance green buffers & lighting', cls: 'edr-border-gold', tag: 'text-[#8E6A1E]' },
+              { step: '04.', title: '24×7 Gated Security', detail: 'Compound walls, entry arch & CCTV readiness', cls: 'edr-border-slate', tag: 'text-[#475569]' },
             ].map((spec, idx) => (
-              <ScrollReveal key={spec.code} variant="zoom-in" delay={idx * 65} className="h-full">
+              <ScrollReveal key={spec.step} variant="zoom-in" delay={idx * 55} className="h-full">
                 <div className={`edr-glass-light edr-card-zoom h-full rounded-2xl border ${spec.cls} p-5`}>
-                  <p className={`font-mono-num text-[10px] font-bold tracking-widest uppercase ${spec.tag} mb-1.5`}>
-                    {spec.code}
+                  <p className={`font-mono-num text-xs font-semibold ${spec.tag} mb-1.5`}>
+                    {spec.step}
                   </p>
                   <p className="font-display text-base font-bold text-[#0F2438]">{spec.title}</p>
                   <p className="text-xs text-[#4E5E6E] mt-1">{spec.detail}</p>
@@ -1302,87 +1304,46 @@ export function LandingPage({
           </div>
           </ScrollReveal>
 
-          {/* Visual 4-Step Trust & Referral Journey */}
-          <div className="grid lg:grid-cols-12 gap-8 items-stretch">
-            <ScrollReveal variant="left" className="lg:col-span-5">
-              <div className="relative h-full rounded-3xl overflow-hidden min-h-[340px] edr-hero-dark border border-[#E8C675]/25 p-7 sm:p-8 flex flex-col justify-between gap-6 shadow-[0_24px_54px_-24px_rgba(14,31,29,0.55)]">
-                <div className="absolute inset-0 edr-grid-overlay opacity-40 pointer-events-none" />
-                <div className="relative">
-                  <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#F0D284] mb-2">
-                    <FileCheck2 className="w-4 h-4" />
-                    Buyer &amp; Seller Assurance Matrix
-                  </p>
-                  <h3 className="font-display text-2xl font-bold text-white leading-snug mb-2">
-                    Documented transparency from booking to final closing.
-                  </h3>
-                  <p className="text-xs text-[#C7D8D4] leading-relaxed">
-                    Verify papers in person at our India HQ or over live video call from anywhere worldwide.
-                  </p>
-                </div>
-
-                <div className="relative grid grid-cols-2 gap-3.5">
-                  <div className="edr-tile-zoom rounded-2xl bg-white/[0.06] backdrop-blur-md border border-[#34D399]/35 p-4">
-                    <p className="font-mono-num text-xl font-bold text-[#6EE7B7]">30 Yrs</p>
-                    <p className="text-[11px] text-[#CFE0DC] mt-0.5">EC Title Check</p>
-                  </div>
-                  <div className="edr-tile-zoom rounded-2xl bg-white/[0.06] backdrop-blur-md border border-[#E8C675]/40 p-4">
-                    <p className="font-mono-num text-xl font-bold text-[#F0D284]">100%</p>
-                    <p className="text-[11px] text-[#CFE0DC] mt-0.5">Escrow Logged</p>
-                  </div>
-                  <div className="edr-tile-zoom rounded-2xl bg-white/[0.06] backdrop-blur-md border border-[#60A5FA]/35 p-4">
-                    <p className="font-display text-lg font-bold text-[#93C5FD]">4 Bodies</p>
-                    <p className="text-[11px] text-[#CFE0DC] mt-0.5">DTCP · HMDA · TUDA · RERA</p>
-                  </div>
-                  <div className="edr-tile-zoom rounded-2xl bg-white/[0.06] backdrop-blur-md border border-white/25 p-4">
-                    <p className="font-display text-lg font-bold text-white">Global</p>
-                    <p className="text-[11px] text-[#CFE0DC] mt-0.5">Live Video KYC</p>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal variant="right" delay={80} className="lg:col-span-7">
-            <div className="h-full bg-white rounded-3xl border border-[#E2E8E5] px-7 sm:px-9 py-4 divide-y divide-[#E8EEEC] flex flex-col justify-center">
+          {/* Streamlined 4-Step Purchase & Referral Journey */}
+          <ScrollReveal variant="zoom-in" delay={60}>
+            <div className="bg-white rounded-3xl border border-[#DCE3EA] grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E8EEEC] overflow-hidden">
               {[
                 {
                   step: '01.',
-                  title: 'Choose a Plot in 3D or Submit Property to Sell',
-                  desc: 'Compare exact facing, sq.ft measurements, and road widths across 684+ live plots—or list your existing land with our international desk.',
+                  title: 'Choose a Plot in 3D',
+                  desc: 'Compare exact facing, 4-side measurements, and road widths across 740 live plots.',
                 },
                 {
                   step: '02.',
-                  title: 'Free Legal File Check & Guided Site Visit',
-                  desc: 'Walk the layout with your family and inspect 30-year EC records, granite boundary markers, and approval numbers directly.',
+                  title: 'Free Visit & Legal Check',
+                  desc: 'Inspect 30-year EC records, granite boundary markers, and statutory approvals directly.',
                 },
                 {
                   step: '03.',
-                  title: 'Spot Registration & Transparent Escrow Closing',
-                  desc: 'Complete your purchase or sale cleanly with clear link deeds and verified bank transfers recorded in your personal client ledger.',
+                  title: 'Verified Registration',
+                  desc: 'Complete booking with clear link deeds and verified bank transfers logged in your portal.',
                 },
                 {
                   step: '04.',
-                  title: 'Optional Return Offer & Open 2% Referral Payouts',
-                  desc: 'Select limited-time plot purchases may opt into the 1 cooling month + 24 monthly payout plan. Anyone can share a referral link to earn 2% upon approval.',
+                  title: 'Return & Referral Payouts',
+                  desc: 'Optional 1+24 month return schedule plus 2% direct referral rewards credited upon approval.',
                 },
               ].map((item) => (
                 <div
                   key={item.step}
-                  className="py-5 px-2 -mx-2 rounded-xl flex items-start gap-5 transition-all duration-300 ease-out hover:translate-x-2 hover:bg-[#F4F8F6]"
+                  className="p-6 transition-colors duration-200 hover:bg-[#F4F8F6]"
                 >
-                  <span className="font-mono-num text-sm font-bold text-[#0D6B57] shrink-0 pt-0.5 w-7">
+                  <span className="font-mono-num text-sm font-bold text-[#0D6B57] block mb-2">
                     {item.step}
                   </span>
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-[#0F1D1B] mb-1">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-[#51615D] leading-relaxed">{item.desc}</p>
-                  </div>
+                  <h3 className="font-display text-base font-bold text-[#0F2438] mb-1.5">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-[#4E5E6E] leading-relaxed">{item.desc}</p>
                 </div>
               ))}
             </div>
-            </ScrollReveal>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -1406,12 +1367,16 @@ export function LandingPage({
             </ScrollReveal>
             <ScrollReveal variant="zoom-out" delay={80} className="lg:col-span-6">
               <div className="group relative rounded-3xl overflow-hidden shadow-[0_24px_54px_-22px_rgba(14,31,29,0.4)] border border-[#E2E8E5] aspect-[16/9]">
-                <img
-                  src={buySellImage}
-                  alt="EDR GROUPS PVT LTD property consultation and brass key handover"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover edr-photo-zoom"
-                />
+                {isVideoUrl(buySellImage) ? (
+                  <video src={buySellImage} muted loop autoPlay playsInline className="w-full h-full object-cover edr-photo-zoom" />
+                ) : (
+                  <img
+                    src={buySellImage}
+                    alt="EDR GROUPS PVT LTD property consultation and brass key handover"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover edr-photo-zoom"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/85 via-transparent to-transparent" />
                 <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-center justify-between gap-3 text-white">
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-white drop-shadow-sm">
@@ -1446,7 +1411,7 @@ export function LandingPage({
                   <ul className="space-y-2 text-sm text-[#2A3B37] mb-6">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#0D6B57] mt-0.5 shrink-0" />
-                      <span>Compare 684+ plots in real-time 3D with facing &amp; dimensions</span>
+                      <span>Compare 740 plots in real-time 3D with facing &amp; dimensions</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#0D6B57] mt-0.5 shrink-0" />
@@ -1512,9 +1477,6 @@ export function LandingPage({
           </div>
         </div>
       </section>
-
-      {/* Five Business Divisions Showcase */}
-      <BrandIdentitySection />
 
       {/* Contact / Consultation Form */}
       <section id="contact" className="py-20 lg:py-24 bg-white border-t border-[#E2E8E5] overflow-hidden">
@@ -1739,94 +1701,136 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Corporate Navy–Obsidian–Emerald Footer matching the summit emblem */}
-      <footer className="bg-gradient-to-b from-[#0C1D2E] via-[#0B1826] to-[#08131E] text-[#CBD5E1] py-14 border-t-2 border-[#C9A24B]/45">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between gap-10">
-          <div className="max-w-sm">
-            <div className="mb-4">
+      {/* Executive 4-Column Corporate Footer */}
+      <footer className="bg-gradient-to-b from-[#0C1D2E] via-[#0B1826] to-[#08131E] text-[#CBD5E1] pt-16 pb-10 border-t-2 border-[#C9A24B]/50">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
+            {/* Column 1: Brand Lockup & Social */}
+            <div className="lg:col-span-4 space-y-4">
               <EdrLogo variant="dark" />
+              <p className="text-sm leading-relaxed text-[#9FB0C2] max-w-xs">
+                Multi-business group uniting Land Promoters, Constructions, Gold &amp; Silver,
+                Bitcoin &amp; Crypto, and Global Trading.
+              </p>
+              <div className="flex items-center gap-2.5 pt-1" aria-label="Social links">
+                <a
+                  href="https://www.facebook.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Facebook"
+                  className="w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-[#1877F2] text-white flex items-center justify-center transition-colors border border-white/10"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.instagram.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Instagram"
+                  className="w-9 h-9 rounded-xl bg-white/[0.08] hover:bg-gradient-to-tr hover:from-[#F58529] hover:via-[#DD2A7B] hover:to-[#8134AF] text-white flex items-center justify-center transition-all border border-white/10"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://wa.me/919160232405"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="WhatsApp"
+                  className="w-9 h-9 rounded-xl bg-[#25D366] hover:brightness-110 text-white flex items-center justify-center transition-all"
+                >
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.48 0 .12 5.36.12 11.94c0 2.1.55 4.16 1.6 5.97L0 24l6.26-1.64a11.9 11.9 0 0 0 5.8 1.48h.01c6.58 0 11.94-5.36 11.94-11.94 0-3.19-1.24-6.19-3.49-8.42zM12.06 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.72.97.99-3.63-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.86-9.89 9.86zm5.42-7.39c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z" />
+                  </svg>
+                </a>
+              </div>
             </div>
-            <p className="text-xs leading-relaxed text-[#94A3B8]">
-              Multi-business group across Land Promoters, Constructions, Gold &amp; Silver,
-              Bitcoin &amp; Crypto, and Global Trading.
-            </p>
-            <div className="flex items-center gap-3 mt-5" aria-label="EDR GROUPS PVT LTD social links">
-              <a
-                href="https://www.facebook.com/"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="EDR GROUPS PVT LTD on Facebook"
-                className="w-10 h-10 rounded-xl bg-[#1877F2] hover:brightness-110 hover:-translate-y-0.5 text-white flex items-center justify-center shadow-md transition-all"
-              >
-                <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
-                </svg>
-              </a>
-              <a
-                href="https://www.instagram.com/"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="EDR GROUPS PVT LTD on Instagram"
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] hover:brightness-110 hover:-translate-y-0.5 text-white flex items-center justify-center shadow-md transition-all"
-              >
-                <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z" />
-                </svg>
-              </a>
-              <a
-                href="https://wa.me/919160232405"
-                target="_blank"
-                rel="noreferrer"
-                aria-label="EDR GROUPS PVT LTD on WhatsApp"
-                className="w-10 h-10 rounded-xl bg-[#25D366] hover:brightness-110 hover:-translate-y-0.5 text-white flex items-center justify-center shadow-md transition-all"
-              >
-                <svg className="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.48 0 .12 5.36.12 11.94c0 2.1.55 4.16 1.6 5.97L0 24l6.26-1.64a11.9 11.9 0 0 0 5.8 1.48h.01c6.58 0 11.94-5.36 11.94-11.94 0-3.19-1.24-6.19-3.49-8.42zM12.06 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.72.97.99-3.63-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.86-9.89 9.86zm5.42-7.39c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z" />
-                </svg>
-              </a>
+
+            {/* Column 2: Explore */}
+            <div className="lg:col-span-2 space-y-2.5 text-sm">
+              <p className="text-white font-semibold mb-3">Explore</p>
+              <a href="#foundation" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">Divisions</a>
+              <a href="#developments" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">Projects</a>
+              <a href="#masterplan-3d" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">3D Brochure</a>
+              <a href="#calculator" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">Return Plan</a>
+              <a href="#buy-sell" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">Buy / Sell</a>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-10 text-xs">
-            <div className="space-y-2.5">
-              <p className="text-white font-semibold mb-2">Explore</p>
-              <a href="#foundation" className="block hover:text-[#E8C675]">Divisions</a>
-              <a href="#developments" className="block hover:text-[#E8C675]">Projects</a>
-              <a href="#masterplan-3d" className="block hover:text-[#E8C675]">3D Brochure</a>
-              <a href="#buy-sell" className="block hover:text-[#E8C675]">Buy / Sell</a>
-              <a href="#calculator" className="block hover:text-[#E8C675]">Return Plan</a>
-              <a href="#contact" className="block hover:text-[#E8C675]">Contact</a>
-            </div>
-            <div className="space-y-2.5">
-              <p className="text-white font-semibold mb-2">Contact</p>
-              <a href="tel:+919160232405" className="block font-mono-num hover:text-[#E8C675]">+91 91602 32405</a>
-              <a href="https://wa.me/919160232405" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[#6EE7B7] hover:text-white">
-                <span className="w-2 h-2 rounded-full bg-[#25D366]" aria-hidden="true" />
-                WhatsApp Advisory
-              </a>
-              <span className="block text-[#A7BDB7]">HQ: Tirupathi, India · Global Desk</span>
-            </div>
-            <div className="space-y-2.5">
-              <p className="text-white font-semibold mb-2">Portal Access</p>
-              <button
-                type="button"
-                onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
-                className="block hover:text-[#E8C675] cursor-pointer"
-              >
-                Member Sign Up
-              </button>
+
+            {/* Column 3: Portal & Partners */}
+            <div className="lg:col-span-2 space-y-2.5 text-sm">
+              <p className="text-white font-semibold mb-3">Portal Access</p>
               <button
                 type="button"
                 onClick={() => (profile ? onOpenDashboard() : onOpenAuth('login'))}
-                className="block hover:text-[#E8C675] cursor-pointer"
+                className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors cursor-pointer text-left"
               >
                 Sign In to Console
               </button>
+              <button
+                type="button"
+                onClick={() => (profile ? onOpenDashboard() : onOpenAuth('signup'))}
+                className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors cursor-pointer text-left"
+              >
+                Create Free Account
+              </button>
+              <a href="#referral" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">
+                {settings.referralL1Rate}% Referral Program
+              </a>
+              <a
+                href="#contact"
+                onClick={() => setInquiryType('visit')}
+                className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors"
+              >
+                Book Site Visit
+              </a>
+            </div>
+
+            {/* Column 4: Direct Advisory Desk */}
+            <div className="lg:col-span-4 space-y-3 text-sm">
+              <p className="text-white font-semibold mb-3">Direct Advisory Desk</p>
+              <div className="space-y-2 text-[#CBD5E1]">
+                <a href="tel:+919160232405" className="flex items-center gap-2 font-mono-num hover:text-[#E8C675] transition-colors">
+                  <Phone className="w-4 h-4 text-[#E8C675] shrink-0" />
+                  +91 91602 32405
+                </a>
+                {settings.supportEmail && (
+                  <a href={`mailto:${settings.supportEmail}`} className="flex items-center gap-2 hover:text-[#E8C675] transition-colors break-all">
+                    <Mail className="w-4 h-4 text-[#E8C675] shrink-0" />
+                    {settings.supportEmail}
+                  </a>
+                )}
+                <p className="flex items-center gap-2 text-[#9FB0C2]">
+                  <MapPin className="w-4 h-4 text-[#34D399] shrink-0" />
+                  Tirupathi, Andhra Pradesh · Global Desk
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-2">
+                <a
+                  href="https://wa.me/919160232405?text=Hello%20EDR%20GROUPS%2C%20I%20would%20like%20details%20about%20available%20plots."
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#25D366] hover:bg-[#1FB858] text-white transition-colors"
+                >
+                  WhatsApp Desk
+                </a>
+                <a
+                  href="sms:+919160232405?body=Hello%20EDR%20GROUPS%2C%20please%20share%20plot%20availability%20and%20brochure%20details."
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/18 text-white border border-white/15 transition-colors"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Send SMS
+                </a>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="max-w-7xl mx-auto px-6 mt-10 pt-6 border-t border-white/10 text-xs text-[#8FA8A2] flex flex-col sm:flex-row justify-between gap-2">
-          <span>© {new Date().getFullYear()} EDR GROUPS PVT LTD. All rights reserved.</span>
-          <span>Land · Constructions · Gold · Global Trading</span>
+
+          <div className="pt-6 text-xs text-[#8FA2B5] flex flex-col sm:flex-row justify-between items-center gap-2">
+            <span>© {new Date().getFullYear()} EDR GROUPS PVT LTD. All rights reserved.</span>
+            <span>DTCP · HMDA · TUDA · RERA Approved Layouts</span>
+          </div>
         </div>
       </footer>
 

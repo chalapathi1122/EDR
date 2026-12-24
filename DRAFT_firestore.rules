@@ -131,7 +131,8 @@ service cloud.firestore {
       return data.keys().hasAll(['updatedAt']) &&
       data.keys().hasOnly([
         'heroImageUrl', 'buySellImageUrl', 'clubhouseImageUrl',
-        'siteVisitImageUrl', 'clearTitleImageUrl', 'projectOverrides', 'updatedAt'
+        'siteVisitImageUrl', 'clearTitleImageUrl', 'projectOverrides',
+        'hiddenProjectIds', 'customProjects', 'updatedAt'
       ]) &&
       isValidOptUrl(data, 'heroImageUrl') &&
       isValidOptUrl(data, 'buySellImageUrl') &&
@@ -139,7 +140,32 @@ service cloud.firestore {
       isValidOptUrl(data, 'siteVisitImageUrl') &&
       isValidOptUrl(data, 'clearTitleImageUrl') &&
       (!('projectOverrides' in data) || (data.projectOverrides is map && data.projectOverrides.size() <= 20)) &&
+      (!('hiddenProjectIds' in data) || (data.hiddenProjectIds is list && data.hiddenProjectIds.size() <= 50)) &&
+      (!('customProjects' in data) || (data.customProjects is list && data.customProjects.size() <= 20)) &&
       data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+        'action', 'category', 'targetId', 'targetLabel', 'summary',
+        'performedByUid', 'performedByName', 'performedByEmail', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'action', 'category', 'targetId', 'targetLabel', 'summary',
+        'previousValue', 'newValue', 'reason',
+        'performedByUid', 'performedByName', 'performedByEmail', 'createdAt'
+      ]) &&
+      data.action is string && data.action.size() >= 2 && data.action.size() <= 60 &&
+      data.category in ['users', 'purchases', 'plots', 'finance', 'inquiries', 'system'] &&
+      data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+      data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 160 &&
+      data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400 &&
+      isValidOptString(data, 'previousValue', 120) &&
+      isValidOptString(data, 'newValue', 120) &&
+      isValidOptString(data, 'reason', 300) &&
+      isValidId(data.performedByUid) &&
+      data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 120 &&
+      data.performedByEmail is string && data.performedByEmail.size() >= 3 && data.performedByEmail.size() <= 160 &&
+      data.createdAt == request.time;
     }
 
     function isValidUserProfile(data) {
@@ -430,10 +456,11 @@ service cloud.firestore {
           (
             isOwner(uid) &&
             incoming().email == request.auth.token.email &&
-            incoming().role in ['customer', 'agent'] &&
+            incoming().role == 'customer' &&
             incoming().status == 'active' &&
             incoming().commissionTier == 'silver' &&
-            incoming().commissionRate == 3
+            incoming().commissionRate == 3 &&
+            !('agentCode' in incoming())
           )
         );
       allow update: if isVerifiedUser() && isValidId(uid) && isValidUserProfile(incoming()) &&
@@ -622,6 +649,16 @@ service cloud.firestore {
       allow update: if isAdmin() && isValidId(inquiryId) && isValidInquiry(incoming()) &&
         incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // Immutable admin audit trail (append-only, never editable or deletable)
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) &&
+        incoming().performedByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

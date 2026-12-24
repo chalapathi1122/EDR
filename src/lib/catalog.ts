@@ -151,6 +151,7 @@ export interface ShowcaseProject extends Omit<BrochureProject, 'key'> {
   id: string;
   map3DKey: ProjectKey;
   statusTag: string;
+  videoUrl?: string;
 }
 
 export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
@@ -251,7 +252,7 @@ export const SHOWCASE_PROJECTS: ShowcaseProject[] = [
     corridor: 'NH-16 Industrial Corridor · 45 mins to Tirupathi',
     approval: 'RERA Registered Layout',
     totalAcres: '62 Acres',
-    totalPlots: '144 Mega Plots',
+    totalPlots: '200 Mega Plots',
     roadWidths: '60 ft & 80 ft Grand Roads',
     pricePerSqFtRange: '₹950 – ₹1,350 / sq.ft',
     priceRange: '₹1.5 L – ₹2.8 Cr',
@@ -317,7 +318,7 @@ export interface BlueprintConfig {
   baseRate: number;
   totalPlots: number;
   colsPerBlock: 8 | 9 | 10;
-  rowsPerBlock: 3 | 4;
+  rowsPerBlock: 3 | 4 | 5;
   blockNames: ['Block A' | string, string, string, string];
   highwayLabel: string;
   roadSpineLabel: string;
@@ -466,9 +467,9 @@ export const PROJECT_BLUEPRINT: Record<ProjectKey, BlueprintConfig> = {
     cityTag: 'Sri City – Naidupeta Belt, AP',
     approval: 'RERA Registered',
     baseRate: 1025,
-    totalPlots: 144,
-    colsPerBlock: 9,
-    rowsPerBlock: 4,
+    totalPlots: 200,
+    colsPerBlock: 10,
+    rowsPerBlock: 5,
     blockNames: ['East Zone A', 'West Zone B', 'North Zone C', 'South Zone D'],
     highwayLabel: 'NH-16 SRI CITY 80FT INDUSTRIAL CORRIDOR',
     roadSpineLabel: '60FT SPINE',
