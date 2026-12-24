@@ -18,11 +18,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
-  ANTI_LOSS_POLICY_RULES,
-  PAYOUT_RELEASE_STAGES,
-  TIER_SAFETY_GUIDELINES,
   computeAgentMilestoneProgress,
 } from '../lib/agentRewards';
+import {
+  BINARY_PAIR_MILESTONES,
+  BINARY_PLAN_CONFIG,
+  BINARY_POLICY_RULES,
+} from '../lib/binaryPlan';
 import {
   exportToCsv,
   formatDateLabel,
@@ -245,7 +247,7 @@ export function AgentDashboard({
   const navItems: SidebarNavItem[] = [
     { id: 'overview', label: 'Overview', group: 'Workspace', icon: <LayoutGrid className="w-4 h-4" /> },
     { id: 'offers', label: 'Limited Offers', group: 'Workspace', icon: <Gift className="w-4 h-4" />, badge: milestoneProgress.unlockedCount || undefined },
-    { id: 'team', label: 'My Team & MLM', group: 'Workspace', icon: <GitBranch className="w-4 h-4" /> },
+    { id: 'team', label: 'Binary Team (L/R)', group: 'Workspace', icon: <GitBranch className="w-4 h-4" /> },
     { id: 'sales', label: 'Sales Pipeline', group: 'Workspace', icon: <Briefcase className="w-4 h-4" /> },
     { id: 'leads', label: 'Assisted Leads', group: 'Workspace', icon: <UserPlus className="w-4 h-4" /> },
     { id: 'commissions', label: 'Commissions', group: 'Earnings', icon: <Download className="w-4 h-4" /> },
@@ -260,7 +262,7 @@ export function AgentDashboard({
     <div className="min-h-screen bg-[#F4F6F8] flex flex-col lg:flex-row">
       <PortalSidebar
         roleLabel="Agent Access"
-        roleSubLabel={`${profile.commissionTier} · ${profile.commissionRate}%`}
+        roleSubLabel={`Spot Binary · ${BINARY_PLAN_CONFIG.directSpotRatePct}% Flat`}
         roleIcon={<Briefcase className="w-3.5 h-3.5" />}
         roleTone="gold"
         items={navItems}
@@ -540,30 +542,82 @@ export function AgentDashboard({
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0D284]">
                     <Trophy className="w-3.5 h-3.5" />
-                    Agent-Only Limited-Time Rewards Campaign
+                    EDR Spot Binary Plan · No Silver / Gold / Platinum
                   </p>
                   <h2 className="font-display text-2xl sm:text-3xl font-bold mt-1">
-                    Grow Fresh Sales &amp; Unlock Exclusive Gifts
+                    3% Instant Spot Bonus + Left/Right Pair Gifts
                   </h2>
                   <p className="text-xs sm:text-sm text-[#CBD5E1] mt-1.5 max-w-2xl">
-                    Verified Sales Volume: <strong className="font-mono-num text-[#6EE7B7]">{formatINR(totalSalesVolume)}</strong> · Unlocked{' '}
-                    <strong className="text-[#F0D284]">{milestoneProgress.unlockedCount} of 4</strong> milestone gifts. Every stage requires{' '}
-                    <strong>fresh approved plot sales</strong> on top of the previous stage.
+                    Verified Direct Spot Sales: <strong className="font-mono-num text-[#6EE7B7]">{formatINR(totalSalesVolume)}</strong>. No agreement wait — 100% direct bonus releases after spot UTR verification. Build balanced <strong>Left &amp; Right legs</strong> to unlock <strong>₹2,000/pair</strong> and gifts!
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBrochureOpen(true)}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold edr-btn-gold cursor-pointer shrink-0 whitespace-nowrap"
-                >
-                  <FileText className="w-4 h-4" />
-                  Print / Download Brochure PDF
-                </button>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setTab('team')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/12 border border-white/25 hover:bg-white/20 text-white cursor-pointer whitespace-nowrap"
+                  >
+                    <GitBranch className="w-4 h-4 text-[#6EE7B7]" />
+                    Open Binary Tree (L/R)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrochureOpen(true)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold edr-btn-gold cursor-pointer whitespace-nowrap"
+                  >
+                    <FileText className="w-4 h-4" />
+                    Download Brochure PDF
+                  </button>
+                </div>
               </div>
 
-              {/* 4 Progressive Milestone Cards */}
+              {/* 1-Page Spot Binary Sample Poster */}
+              <div className="edr-surface rounded-2xl p-6 border border-[#CBD5E1] grid lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-7">
+                  <div className="rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F7F6F1]">
+                    <img
+                      src="/assets/edr-spot-binary-plan.jpg"
+                      alt="EDR GROUPS PVT LTD Spot Binary Plan Poster"
+                      className="w-full h-auto block"
+                    />
+                  </div>
+                </div>
+                <div className="lg:col-span-5 space-y-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#0D6B57]">
+                      Shareable 1-Page Poster
+                    </p>
+                    <h3 className="font-display text-xl font-bold text-[#0F2438] mt-1">
+                      100% Instant Spot Payment Release
+                    </h3>
+                    <p className="text-xs text-[#64748B] mt-1">
+                      No confusing tiers or 3-stage waiting periods. Every cleared spot plot sale pays instantly after bank verification.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-[#FFFBEB] border border-[#FCD34D]/60 p-3">
+                      <p className="font-mono-num text-xl font-extrabold text-[#92400E]">3.0%</p>
+                      <p className="font-semibold text-[#0F2438] mt-0.5">Flat Direct Spot</p>
+                    </div>
+                    <div className="rounded-xl bg-[#ECFDF5] border border-[#6EE7B7] p-3">
+                      <p className="font-mono-num text-xl font-extrabold text-[#047857]">₹2,000</p>
+                      <p className="font-semibold text-[#0F2438] mt-0.5">Per ₹1L L+R Pair</p>
+                    </div>
+                  </div>
+                  <a
+                    href="/assets/edr-spot-binary-plan.jpg"
+                    download="EDR_Spot_Binary_Plan.jpg"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F2438] hover:bg-[#1E3A5F] text-white text-xs font-semibold transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-[#F0D284]" />
+                    Download Binary Poster (JPG)
+                  </a>
+                </div>
+              </div>
+
+              {/* 4 Balanced Binary Pair Milestone Cards */}
               <div className="grid md:grid-cols-2 gap-5">
-                {milestoneProgress.items.map(({ milestone: m, completedFreshVolume, remainingFreshVolume, progressPct, unlocked }) => (
+                {BINARY_PAIR_MILESTONES.map((m) => (
                   <div
                     key={m.id}
                     className={`rounded-2xl border-2 overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${m.surfaceClass} ${m.borderClass}`}
@@ -571,12 +625,12 @@ export function AgentDashboard({
                     <div className={`px-5 py-3.5 bg-gradient-to-r ${m.themeGradient} text-white flex items-center justify-between gap-3`}>
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-widest opacity-90">
-                          Stage {m.step} · {m.offerTag}
+                          Stage {m.step} · {m.pairsFresh} Fresh Pairs
                         </p>
                         <h3 className="font-display text-lg font-bold">{m.title}</h3>
                       </div>
-                      <span className="px-2.5 py-1 rounded-lg bg-white/20 text-[11px] font-bold uppercase shrink-0">
-                        {unlocked ? 'Unlocked' : `${progressPct}%`}
+                      <span className="px-2.5 py-1 rounded-lg bg-white/20 text-[11px] font-bold font-mono-num shrink-0">
+                        Cap {formatINRCompact(m.maxBudget)}
                       </span>
                     </div>
 
@@ -588,152 +642,31 @@ export function AgentDashboard({
 
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div className="rounded-xl bg-white border border-[#DCE5E1] p-3">
-                          <p className="text-[10px] font-semibold uppercase text-[#64748B]">Fresh Target Needed</p>
+                          <p className="text-[10px] font-semibold uppercase text-[#64748B]">Left + Right Each</p>
                           <p className="font-mono-num text-base font-extrabold text-[#0F2438] mt-0.5">
-                            {formatINRCompact(m.freshTarget)}
+                            {formatINRCompact(m.pairedVolumeEachLeg)}
                           </p>
                         </div>
                         <div className="rounded-xl bg-white border border-[#DCE5E1] p-3">
-                          <p className="text-[10px] font-semibold uppercase text-[#64748B]">Cumulative Sales</p>
+                          <p className="text-[10px] font-semibold uppercase text-[#64748B]">Total Spot Business</p>
                           <p className="font-mono-num text-base font-extrabold text-[#0D6B57] mt-0.5">
-                            {formatINRCompact(m.cumulativeTarget)}
+                            {formatINRCompact(m.totalCompanyRevenue)}
                           </p>
                         </div>
                       </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-semibold">
-                          <span className="text-[#475569]">
-                            Fresh completed: <strong className="font-mono-num text-[#0F2438]">{formatINRCompact(completedFreshVolume)}</strong>
-                          </span>
-                          <span className={unlocked ? 'text-[#059669]' : 'text-[#B45309]'}>
-                            {unlocked ? 'Eligible for Claim' : `${formatINRCompact(remainingFreshVolume)} left`}
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 rounded-full bg-[#E2E8F0] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full bg-gradient-to-r ${m.themeGradient} transition-all duration-300`}
-                            style={{ width: `${progressPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <p className="text-[11px] text-[#64748B] flex items-center justify-between pt-2 border-t border-[#E2E8EE]">
-                        <span>Recommended Tier: <strong className="uppercase text-[#0F2438]">{m.minEligibleTier}</strong></span>
-                        <span className="font-mono-num font-semibold text-[#0D6B57]">Cap: {formatINR(m.maxBudget)}</span>
-                      </p>
                     </div>
                   </div>
                 ))}
               </div>
 
-              {/* Performance-Gated Tier Ladder */}
-              <div className="edr-surface rounded-2xl p-6 space-y-4 border border-[#CBD5E1]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-xl font-bold text-[#0F2438] inline-flex items-center gap-2">
-                      <Award className="w-5 h-5 text-[#C9A24B]" />
-                      Your Agent Tier Ladder (Current Live Rates)
-                    </h3>
-                    <p className="text-xs text-[#64748B] mt-0.5">
-                      Higher tiers are earned by cleared sales volume — keeping partner earnings high and company margins sustainable.
-                    </p>
-                  </div>
-                  <span className="px-3 py-1 rounded-lg bg-[#0F2438] text-[#F0D284] text-xs font-bold uppercase">
-                    Your Tier: {profile.commissionTier} ({profile.commissionRate}%)
-                  </span>
-                </div>
-
-                <div className="grid md:grid-cols-3 gap-4">
-                  {TIER_SAFETY_GUIDELINES.map((tg) => {
-                    const liveRate =
-                      tg.tier === 'silver'
-                        ? settings.silverCommissionRate
-                        : tg.tier === 'gold'
-                        ? settings.goldCommissionRate
-                        : settings.platinumCommissionRate;
-                    const isMine = profile.commissionTier === tg.tier;
-                    return (
-                      <div
-                        key={tg.tier}
-                        className={`rounded-xl p-4 border transition-all ${
-                          isMine
-                            ? 'bg-[#ECFDF5] border-2 border-[#059669] shadow-sm'
-                            : 'bg-[#F8FAFC] border-[#DCE5E1]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-[#0F2438]">{tg.label}</span>
-                          <span className="font-mono-num text-lg font-extrabold text-[#0D6B57]">{liveRate}%</span>
-                        </div>
-                        <p className="text-[11px] font-semibold text-[#8E6A1E] mt-1">{tg.unlockLabel}</p>
-                        <p className="text-xs text-[#475569] mt-1.5">{tg.summary}</p>
-                        {isMine && (
-                          <p className="text-[10.5px] font-bold uppercase text-[#059669] mt-2">
-                            Active On Your Account
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 1-Page Market-Standard Plan Poster & Payout Stages */}
-              <div className="edr-surface rounded-2xl p-6 border border-[#CBD5E1] grid lg:grid-cols-12 gap-6 items-center">
-                <div className="lg:col-span-7">
-                  <div className="rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F7F6F1]">
-                    <img
-                      src="/assets/edr-channel-partner-plan.jpg"
-                      alt="EDR GROUPS PVT LTD Channel Partner Plan Poster"
-                      className="w-full h-auto block"
-                    />
-                  </div>
-                </div>
-                <div className="lg:col-span-5 space-y-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#0D6B57]">
-                      Shareable Sample Sheet
-                    </p>
-                    <h3 className="font-display text-xl font-bold text-[#0F2438] mt-1">
-                      How Your Brokerage Is Released
-                    </h3>
-                    <p className="text-xs text-[#64748B] mt-1">
-                      Standard Indian plotted-development payout stages — simple, predictable, and clear for every partner.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    {PAYOUT_RELEASE_STAGES.map((st) => (
-                      <div key={st.stage} className="flex items-center gap-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8EE] px-3.5 py-2.5">
-                        <span className="font-mono-num text-sm font-extrabold text-white bg-[#0D6B57] rounded-lg px-2.5 py-1 shrink-0">
-                          {st.percent}%
-                        </span>
-                        <div>
-                          <p className="text-xs font-bold text-[#0F2438]">{st.title}</p>
-                          <p className="text-[11px] text-[#64748B]">{st.trigger}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <a
-                    href="/assets/edr-channel-partner-plan.jpg"
-                    download="EDR_Channel_Partner_Plan.jpg"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F2438] hover:bg-[#1E3A5F] text-white text-xs font-semibold transition-colors"
-                  >
-                    <Download className="w-4 h-4 text-[#F0D284]" />
-                    Download Plan Poster (JPG)
-                  </a>
-                </div>
-              </div>
-
-              {/* Anti-Loss Eligibility Rules */}
+              {/* Spot Binary Profit-Lock Rules */}
               <div className="rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] p-5 sm:p-6 space-y-3">
                 <h3 className="font-display text-base font-bold text-[#0F2438] inline-flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#0D6B57]" />
-                  Fair Qualification &amp; Campaign Terms
+                  Spot Binary Rules &amp; Payout Terms
                 </h3>
                 <ul className="grid sm:grid-cols-2 gap-2.5 text-xs text-[#475569]">
-                  {ANTI_LOSS_POLICY_RULES.map((rule, i) => (
+                  {BINARY_POLICY_RULES.map((rule, i) => (
                     <li key={i} className="flex items-start gap-2 rounded-lg bg-white border border-[#E2E8EE] p-2.5">
                       <span className="font-mono-num font-bold text-[#0D6B57] shrink-0">0{i + 1}.</span>
                       <span>{rule}</span>

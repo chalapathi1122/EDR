@@ -30,11 +30,13 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ANTI_LOSS_POLICY_RULES,
-  TIER_SAFETY_GUIDELINES,
   computeAgentMilestoneProgress,
-  computeMarginGuard,
 } from '../lib/agentRewards';
+import {
+  BINARY_PLAN_CONFIG,
+  BINARY_POLICY_RULES,
+  computeBinaryCompanyMarginRows,
+} from '../lib/binaryPlan';
 import {
   exportToCsv,
   formatDateLabel,
@@ -172,7 +174,6 @@ export function AdminDashboard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmConfig, setConfirmConfig] = useState<ConfirmActionConfig | null>(null);
   const [brochureOpen, setBrochureOpen] = useState(false);
-  const [stackReferralsInGuard, setStackReferralsInGuard] = useState(true);
   const toastTimerRef = useRef<number | null>(null);
 
   // Plot modal
@@ -645,7 +646,6 @@ export function AdminDashboard({
   const plotAvailableCount = projectScopedPlots.filter((p) => p.status === 'available').length;
   const plotReservedCount = projectScopedPlots.filter((p) => p.status === 'reserved').length;
   const plotSoldCount = projectScopedPlots.filter((p) => p.status === 'sold').length;
-  const marginGuardRows = computeMarginGuard(settings, stackReferralsInGuard);
   const agentMilestoneBoard = users
     .filter((u) => u.role === 'agent')
     .map((agent) => {
@@ -714,7 +714,7 @@ export function AdminDashboard({
     { id: 'plots', label: 'Plot Inventory', group: 'Workspace', icon: <Building2 className="w-4 h-4" /> },
     { id: 'commissions', label: 'Agent Commissions', group: 'Finance & Ledger', icon: <Briefcase className="w-4 h-4" /> },
     { id: 'agent_offers', label: 'Agent Offers & Safety', group: 'Finance & Ledger', icon: <Gift className="w-4 h-4" /> },
-    { id: 'mlm_network', label: 'MLM Network Tree', group: 'Finance & Ledger', icon: <GitBranch className="w-4 h-4" /> },
+    { id: 'mlm_network', label: 'Binary Tree (L/R)', group: 'Finance & Ledger', icon: <GitBranch className="w-4 h-4" /> },
     { id: 'referrals', label: 'Referral Ledger', group: 'Finance & Ledger', icon: <Share2 className="w-4 h-4" /> },
     { id: 'transactions', label: 'Transactions', group: 'Finance & Ledger', icon: <Receipt className="w-4 h-4" /> },
     { id: 'users', label: 'Users & Agents', group: 'Directory & System', icon: <Users className="w-4 h-4" /> },
@@ -1464,28 +1464,23 @@ export function AdminDashboard({
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0D284]">
                     <Trophy className="w-3.5 h-3.5" />
-                    Zero-Loss Margin Guard · Agent Limited Offers
+                    EDR Spot Binary Plan · Guaranteed 92.75%+ Margin Guard
                   </p>
                   <h2 className="font-display text-2xl font-bold mt-1">
-                    Agent Milestones &amp; Company Profit Protection
+                    No Tiers · Instant Spot Payout · Hard 2% Binary Pool
                   </h2>
                   <p className="text-xs text-[#CBD5E1] mt-1 max-w-2xl">
-                    Live stress-test combining your configured Tier Commission rates (Silver {settings.silverCommissionRate}% · Gold {settings.goldCommissionRate}% · Platinum {settings.platinumCommissionRate}%) with capped gift budgets so the company stays profitable on every milestone.
+                    Flat <strong>3.0% direct spot bonus</strong> + <strong>1.0% customer referral</strong> + <strong>2.0% capped binary pool</strong> + max <strong>1.25% pair gifts</strong> = <strong>7.25% absolute maximum payout</strong>. Your company always keeps <strong>92.75%+</strong>.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setStackReferralsInGuard((v) => !v)}
-                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
-                      stackReferralsInGuard
-                        ? 'bg-[#D97706] border-[#FDE68A] text-white'
-                        : 'bg-white/10 border-white/25 text-white hover:bg-white/20'
-                    }`}
+                    onClick={() => setTab('mlm_network')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/12 border border-white/25 hover:bg-white/20 text-white cursor-pointer whitespace-nowrap"
                   >
-                    {stackReferralsInGuard
-                      ? `Including L1+L2 (${(settings.referralL1Rate + settings.referralL2Rate).toFixed(1)}%)`
-                      : 'Exclude Referral Stack'}
+                    <GitBranch className="w-3.5 h-3.5 text-[#6EE7B7]" />
+                    Inspect Binary Tree (L/R)
                   </button>
                   <button
                     type="button"
@@ -1498,102 +1493,148 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              {/* Sample Market-Standard Plan Poster */}
+              {/* Official Spot Binary Sample Poster */}
               <div className="edr-surface rounded-2xl p-5 sm:p-6 border border-[#CBD5E1] grid lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-7">
                   <div className="rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F7F6F1]">
                     <img
-                      src="/assets/edr-channel-partner-plan.jpg"
-                      alt="EDR GROUPS PVT LTD Market-Standard Channel Partner Plan"
+                      src="/assets/edr-spot-binary-plan.jpg"
+                      alt="EDR GROUPS PVT LTD Spot Binary Plan Poster"
                       className="w-full h-auto block"
                     />
                   </div>
                 </div>
-                <div className="lg:col-span-5 space-y-3">
+                <div className="lg:col-span-5 space-y-4">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#0D6B57]">
-                    Market-Standard Reference Poster
+                    Company-Profit Binary Model
                   </p>
                   <h3 className="font-display text-xl font-bold text-[#0F2438]">
-                    2% / 3% / 4% Plotted Layout Benchmark
+                    Flat 3% Spot + ₹2,000 / Pair Match
                   </h3>
                   <p className="text-xs text-[#64748B] leading-relaxed">
-                    Matches established Indian plotted-development brokerage slabs with <strong>30% Booking → 30% Agreement → 40% Registration</strong> payouts and automatic <strong>No Double-Dipping</strong> enforcement inside purchase approvals.
+                    Every cleared spot sale unlocks immediately. Unmatched stronger leg carries forward for <strong>90 days</strong>. Monthly matching is capped at <strong>₹2,00,000 / agent</strong> inside a fixed <strong>2% Global Pool</strong>.
                   </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2">
                     <a
-                      href="/assets/edr-channel-partner-plan.jpg"
-                      download="EDR_Channel_Partner_Plan.jpg"
+                      href="/assets/edr-spot-binary-plan.jpg"
+                      download="EDR_Spot_Binary_Plan.jpg"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F2438] hover:bg-[#1E3A5F] text-white text-xs font-semibold transition-colors"
                     >
                       <Download className="w-3.5 h-3.5 text-[#F0D284]" />
-                      Download Sample Poster
+                      Download Binary Poster
                     </a>
+                    <button
+                      type="button"
+                      disabled={
+                        settings.silverCommissionRate === 3 &&
+                        settings.goldCommissionRate === 3 &&
+                        settings.platinumCommissionRate === 3 &&
+                        settings.referralL1Rate === 1 &&
+                        settings.referralL2Rate === 0
+                      }
+                      onClick={() =>
+                        setConfirmConfig({
+                          title: 'Activate Flat Spot Binary Rates (3% / 1% / 0%)?',
+                          description:
+                            'Sets all partner direct spot sales to a flat 3.0%, direct customer referral (non-agent) to 1.0%, and L2 chain to 0% (replaced by the protected 2% Global Binary Pool).',
+                          confirmLabel: 'Activate Binary Rates',
+                          tone: 'success',
+                          targetLabel: 'Program Commission & Referral Rates',
+                          previousValue: `S:${settings.silverCommissionRate}% · G:${settings.goldCommissionRate}% · P:${settings.platinumCommissionRate}% · L1:${settings.referralL1Rate}% · L2:${settings.referralL2Rate}%`,
+                          newValue: 'Flat 3% Spot · Ref 1% · Binary Pool 2% max',
+                          requireReason: false,
+                          reasonPlaceholder: 'Optional note for audit trail...',
+                          onConfirm: async (reason) => {
+                            setBusyId('binary_rates');
+                            try {
+                              const updated = {
+                                ...settings,
+                                silverCommissionRate: 3,
+                                goldCommissionRate: 3,
+                                platinumCommissionRate: 3,
+                                referralL1Rate: 1,
+                                referralL2Rate: 0,
+                              };
+                              await saveProgramSettings(updated);
+                              await onSettingsRefresh();
+                              await logAuditEvent({
+                                actor: profile,
+                                action: 'SETTINGS_UPDATED',
+                                category: 'system',
+                                targetId: 'program',
+                                targetLabel: 'Program Commission & Referral Rates',
+                                summary: 'Activated Spot Binary Plan defaults (Flat 3% direct spot, 1% non-agent referral, 0% L2 deep chain).',
+                                previousValue: `S:${settings.silverCommissionRate}% G:${settings.goldCommissionRate}% P:${settings.platinumCommissionRate}% L1:${settings.referralL1Rate}% L2:${settings.referralL2Rate}%`,
+                                newValue: 'Flat 3% · Ref 1% · L2 0%',
+                                reason,
+                              });
+                              showNotice('Spot Binary rates activated (Flat 3% Spot · 1% Referral · 2% Global Binary Pool).');
+                              await loadAll();
+                            } finally {
+                              setBusyId(null);
+                            }
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold edr-btn-primary cursor-pointer disabled:opacity-50 disabled:cursor-default whitespace-nowrap"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      {settings.silverCommissionRate === 3 &&
+                      settings.goldCommissionRate === 3 &&
+                      settings.platinumCommissionRate === 3 &&
+                      settings.referralL1Rate === 1 &&
+                      settings.referralL2Rate === 0
+                        ? 'Binary Rates Active'
+                        : 'Apply Flat 3% Binary Rates'}
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* Anti-Loss Margin Analysis Table */}
+              {/* Guaranteed Binary Profit Math Table */}
               <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
                     <tr className={TABLE_HEAD_ROW}>
                       <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
-                      <th className="py-3.5 px-4">Milestone Offer</th>
-                      <th className="py-3.5 px-4 text-right">Fresh Sales Req.</th>
-                      <th className="py-3.5 px-4 text-right">Tier Comm.</th>
+                      <th className="py-3.5 px-4">Pair Milestone</th>
+                      <th className="py-3.5 px-4 text-right">Total Spot Revenue</th>
+                      <th className="py-3.5 px-4 text-right">Direct (3%)</th>
+                      <th className="py-3.5 px-4 text-right">Cust. Ref (1%)</th>
+                      <th className="py-3.5 px-4 text-right">Binary Pool (2%)</th>
                       <th className="py-3.5 px-4 text-right">Gift Cap</th>
-                      <th className="py-3.5 px-4 text-right">Referral Res.</th>
-                      <th className="py-3.5 px-4 text-right">Total Cost %</th>
+                      <th className="py-3.5 px-4 text-right">Max Out %</th>
                       <th className="py-3.5 px-4 text-right">Company Keeps</th>
-                      <th className="py-3.5 px-4">Safety</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8EE]">
-                    {marginGuardRows.map((row, idx) => (
-                      <tr key={row.milestone.id} className={TABLE_ROW_ALT}>
+                    {computeBinaryCompanyMarginRows().map((row, idx) => (
+                      <tr key={row.label} className={TABLE_ROW_ALT}>
                         <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">
                           {formatSno(idx)}
                         </td>
-                        <td className="py-3 px-4">
-                          <p className="font-bold text-[#0F2438]">{row.milestone.title}</p>
-                          <p className="text-[11px] text-[#64748B]">{row.milestone.rewardHeadline}</p>
+                        <td className="py-3 px-4 font-bold text-[#0F2438] whitespace-nowrap">{row.label}</td>
+                        <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438] whitespace-nowrap">
+                          {formatINRCompact(row.companyRevenue)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
+                          {formatINRCompact(row.directSpotCost)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
+                          {formatINRCompact(row.referralReserve)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
+                          {formatINRCompact(row.binaryPoolCost)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono-num text-xs font-semibold text-[#92400E] whitespace-nowrap">
+                          {formatINRCompact(row.giftBudget)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438] whitespace-nowrap">
-                          {formatINRCompact(row.milestone.freshTarget)}
-                          <p className="text-[10px] font-normal text-[#64748B]">
-                            Cum: {formatINRCompact(row.milestone.cumulativeTarget)}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          <p className="font-semibold text-[#0F2438]">{formatINR(row.baseCommissionCost)}</p>
-                          <p className="text-[10px] text-[#64748B] uppercase">{row.tierUsed} ({row.baseCommissionRate}%)</p>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          <p className="font-semibold text-[#92400E]">{formatINR(row.rewardBudget)}</p>
-                          <p className="text-[10px] text-[#64748B]">{row.rewardPct}% cap</p>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          <p className="font-medium text-[#475569]">{formatINR(row.referralReserveCost)}</p>
-                          <p className="text-[10px] text-[#64748B]">{row.referralReserveRate}%</p>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438] whitespace-nowrap">
-                          {row.totalMarketingPct}%
+                          {row.totalOutPct}%
                         </td>
                         <td className="py-3 px-4 text-right font-mono-num whitespace-nowrap">
-                          <p className="font-bold text-[#0D6B57]">{formatINRCompact(row.companyRetainedAmount)}</p>
-                          <p className="text-[10px] font-semibold text-[#059669]">{row.companyRetainedPct}% kept</p>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-block px-2.5 py-1 rounded-lg text-[10.5px] font-bold uppercase ${
-                              row.health === 'safe'
-                                ? 'bg-[#059669] text-white'
-                                : row.health === 'watch'
-                                ? 'bg-[#D97706] text-white'
-                                : 'bg-[#DC2626] text-white'
-                            }`}
-                          >
-                            {row.health === 'safe' ? 'Safe' : row.health === 'watch' ? 'Watch' : 'Review'}
+                          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#059669] text-white text-[11px] font-bold">
+                            {row.companyKeepPct}% ({formatINRCompact(row.companyKeep)})
                           </span>
                         </td>
                       </tr>
@@ -1602,95 +1643,22 @@ export function AdminDashboard({
                 </table>
               </div>
 
-              {/* Safe Performance-Gated Tier Recommendations */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-[#0F2438]">
-                      Recommended Zero-Loss Tier Rates
-                    </h3>
-                    <p className="text-xs text-[#64748B]">
-                      Apply these balanced rates in one click to keep every milestone gift safely profitable.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={
-                      settings.silverCommissionRate === 2 &&
-                      settings.goldCommissionRate === 3 &&
-                      settings.platinumCommissionRate === 4 &&
-                      settings.referralL1Rate === 1 &&
-                      settings.referralL2Rate === 0.5
-                    }
-                    onClick={() =>
-                      setConfirmConfig({
-                        title: 'Apply Market-Standard Rates (2% / 3% / 4%)?',
-                        description:
-                          'Updates your live Silver (2%), Gold (3%), Platinum (4%), L1 (1.0%), and L2 (0.5%) rates to match standard Indian plotted-development benchmarks (max 7.5% incl. gifts).',
-                        confirmLabel: 'Apply Market Rates',
-                        tone: 'success',
-                        targetLabel: 'Program Commission & Referral Rates',
-                        previousValue: `S:${settings.silverCommissionRate}% · G:${settings.goldCommissionRate}% · P:${settings.platinumCommissionRate}% · L1:${settings.referralL1Rate}% · L2:${settings.referralL2Rate}%`,
-                        newValue: 'S:2% · G:3% · P:4% · L1:1% · L2:0.5%',
-                        requireReason: false,
-                        reasonPlaceholder: 'Optional note for audit trail...',
-                        onConfirm: async (reason) => {
-                          setBusyId('safe_rates');
-                          try {
-                            const updated = {
-                              ...settings,
-                              silverCommissionRate: 2,
-                              goldCommissionRate: 3,
-                              platinumCommissionRate: 4,
-                              referralL1Rate: 1,
-                              referralL2Rate: 0.5,
-                            };
-                            await saveProgramSettings(updated);
-                            await onSettingsRefresh();
-                            await logAuditEvent({
-                              actor: profile,
-                              action: 'SETTINGS_UPDATED',
-                              category: 'system',
-                              targetId: 'program',
-                              targetLabel: 'Program Commission & Referral Rates',
-                              summary: 'Applied market-standard plotted-development rates (Silver 2%, Gold 3%, Platinum 4%, L1 1%, L2 0.5%).',
-                              previousValue: `S:${settings.silverCommissionRate}% G:${settings.goldCommissionRate}% P:${settings.platinumCommissionRate}% L1:${settings.referralL1Rate}% L2:${settings.referralL2Rate}%`,
-                              newValue: 'S:2% G:3% P:4% L1:1% L2:0.5%',
-                              reason,
-                            });
-                            showNotice('Market-standard rates applied (2% / 3% / 4% · L1 1% · L2 0.5%).');
-                            await loadAll();
-                          } finally {
-                            setBusyId(null);
-                          }
-                        },
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold edr-btn-primary cursor-pointer disabled:opacity-50 disabled:cursor-default whitespace-nowrap"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {settings.silverCommissionRate === 2 &&
-                    settings.goldCommissionRate === 3 &&
-                    settings.platinumCommissionRate === 4 &&
-                    settings.referralL1Rate === 1 &&
-                    settings.referralL2Rate === 0.5
-                      ? 'Market Rates Active'
-                      : 'Apply Market Rates (2% / 3% / 4%)'}
-                  </button>
+              {/* Quick Profit-Lock Highlights */}
+              <div className="grid sm:grid-cols-3 gap-4">
+                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
+                  <p className="text-xs font-bold text-[#0D6B57] uppercase tracking-wider">Global Pool Lock</p>
+                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{BINARY_PLAN_CONFIG.globalBinaryPoolPct}% Max</p>
+                  <p className="text-xs text-[#64748B]">All Left/Right pair payouts auto-scale inside this fixed pool — impossible to overpay.</p>
                 </div>
-                <div className="grid md:grid-cols-3 gap-4">
-                  {TIER_SAFETY_GUIDELINES.map((tg) => (
-                    <div key={tg.tier} className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#0F2438]">{tg.label}</span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#ECFDF5] border border-[#6EE7B7] text-[#047857] font-mono-num text-xs font-bold">
-                          Safe: {tg.safeSuggestedRate}%
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold text-[#8E6A1E]">{tg.unlockLabel}</p>
-                      <p className="text-xs text-[#475569]">{tg.summary}</p>
-                    </div>
-                  ))}
+                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
+                  <p className="text-xs font-bold text-[#0369A1] uppercase tracking-wider">Per-Agent Cap</p>
+                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{formatINRCompact(BINARY_PLAN_CONFIG.monthlyAgentCap)} / mo</p>
+                  <p className="text-xs text-[#64748B]">Prevents top-ID drain while rewarding balanced teams steadily.</p>
+                </div>
+                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
+                  <p className="text-xs font-bold text-[#92400E] uppercase tracking-wider">Strong Leg Carry</p>
+                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{BINARY_PLAN_CONFIG.carryForwardDays} Days</p>
+                  <p className="text-xs text-[#64748B]">Unmatched sales wait safely on the agent’s Power Leg until paired.</p>
                 </div>
               </div>
 
@@ -1765,7 +1733,7 @@ export function AdminDashboard({
                   Mandatory Zero-Loss Policy Rules (Also Printed on Internal Offers PDF)
                 </h3>
                 <ul className="grid md:grid-cols-2 gap-2 text-xs text-[#475569]">
-                  {ANTI_LOSS_POLICY_RULES.map((rule, i) => (
+                  {BINARY_POLICY_RULES.map((rule, i) => (
                     <li key={i} className="rounded-lg bg-white border border-[#E2E8EE] px-3 py-2 flex items-start gap-2">
                       <span className="font-mono-num font-bold text-[#0D6B57] shrink-0">0{i + 1}.</span>
                       <span>{rule}</span>
