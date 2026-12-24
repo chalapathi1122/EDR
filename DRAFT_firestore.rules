@@ -8,7 +8,7 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
-    // Reusable Hardened Helpers (Phase 3)
+    // Reusable Hardened Helpers
     // ------------------------------------------------------------------
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
@@ -30,6 +30,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isActiveUser() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
+      );
+    }
+
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -45,12 +52,23 @@ service cloud.firestore {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
+    function isSafeUrl(url) {
+      return url is string && url.size() <= 500 && (
+        url.matches('^/[^/].*') ||
+        url.matches('^https://.*')
+      );
+    }
+
+    function isValidOptUrl(data, key) {
+      return !(key in data) || isSafeUrl(data[key]);
+    }
+
     function isValidCodeFormat(code) {
       return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
     }
 
     // ------------------------------------------------------------------
-    // Validation Blueprints (Phase 2 / Pillar 2)
+    // Validation Blueprints
     // ------------------------------------------------------------------
     function isValidProgramSettings(data) {
       return data.keys().hasAll([
@@ -67,7 +85,7 @@ service cloud.firestore {
       ]) &&
       data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100 &&
       data.minInvestment is number && data.minInvestment >= 1000 &&
-      data.maxInvestment is number && data.maxInvestment >= data.minInvestment &&
+      data.maxInvestment is number && data.maxInvestment >= data.minInvestment && data.maxInvestment <= 1000000000 &&
       data.coolingMonths is number && data.coolingMonths >= 0 && data.coolingMonths <= 12 &&
       data.payoutMonths is number && data.payoutMonths >= 1 && data.payoutMonths <= 60 &&
       data.totalReturnPercent is number && data.totalReturnPercent >= 1 && data.totalReturnPercent <= 500 &&
@@ -83,6 +101,44 @@ service cloud.firestore {
       isValidOptString(data, 'upiId', 80) &&
       isValidOptString(data, 'supportPhone', 25) &&
       isValidOptString(data, 'supportEmail', 120) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidPublicProgramSettings(data) {
+      return data.keys().hasAll([
+        'companyName', 'minInvestment', 'maxInvestment', 'coolingMonths',
+        'payoutMonths', 'totalReturnPercent', 'referralL1Rate',
+        'referralL2Rate', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'companyName', 'minInvestment', 'maxInvestment', 'coolingMonths',
+        'payoutMonths', 'totalReturnPercent', 'referralL1Rate',
+        'referralL2Rate', 'supportPhone', 'supportEmail', 'updatedAt'
+      ]) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100 &&
+      data.minInvestment is number && data.minInvestment >= 1000 &&
+      data.maxInvestment is number && data.maxInvestment >= data.minInvestment && data.maxInvestment <= 1000000000 &&
+      data.coolingMonths is number && data.coolingMonths >= 0 && data.coolingMonths <= 12 &&
+      data.payoutMonths is number && data.payoutMonths >= 1 && data.payoutMonths <= 60 &&
+      data.totalReturnPercent is number && data.totalReturnPercent >= 1 && data.totalReturnPercent <= 500 &&
+      data.referralL1Rate is number && data.referralL1Rate >= 0 && data.referralL1Rate <= 20 &&
+      data.referralL2Rate is number && data.referralL2Rate >= 0 && data.referralL2Rate <= 10 &&
+      isValidOptString(data, 'supportPhone', 25) &&
+      isValidOptString(data, 'supportEmail', 120) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+      data.keys().hasOnly([
+        'heroImageUrl', 'buySellImageUrl', 'clubhouseImageUrl',
+        'siteVisitImageUrl', 'clearTitleImageUrl', 'projectOverrides', 'updatedAt'
+      ]) &&
+      isValidOptUrl(data, 'heroImageUrl') &&
+      isValidOptUrl(data, 'buySellImageUrl') &&
+      isValidOptUrl(data, 'clubhouseImageUrl') &&
+      isValidOptUrl(data, 'siteVisitImageUrl') &&
+      isValidOptUrl(data, 'clearTitleImageUrl') &&
+      (!('projectOverrides' in data) || (data.projectOverrides is map && data.projectOverrides.size() <= 20)) &&
       data.updatedAt == request.time;
     }
 
@@ -126,7 +182,7 @@ service cloud.firestore {
       data.type in ['referral', 'agent'] &&
       isValidId(data.ownerUid) &&
       data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
-      (!( 'commissionTier' in data ) || data.commissionTier in ['silver', 'gold', 'platinum']) &&
+      (!('commissionTier' in data) || data.commissionTier in ['silver', 'gold', 'platinum']) &&
       data.createdAt is timestamp;
     }
 
@@ -337,13 +393,29 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // Global offer & commission settings
+    // Split program settings:
+    // - /settings/public: public non-sensitive read (no bank/UPI or commission rates)
+    // - /settings/program: signed-in read, admin write
     match /settings/{settingId} {
-      allow get: if isValidId(settingId);
+      allow get: if isValidId(settingId) && (
+        settingId == 'public' ||
+        (settingId == 'program' && isSignedIn()) ||
+        isAdmin()
+      );
       allow list: if false;
-      allow create: if isAdmin() && isValidId(settingId) && isValidProgramSettings(incoming());
-      allow update: if isAdmin() && isValidId(settingId) && isValidProgramSettings(incoming());
+      allow create, update: if isAdmin() && isValidId(settingId) && (
+        (settingId == 'public' && isValidPublicProgramSettings(incoming())) ||
+        (settingId == 'program' && isValidProgramSettings(incoming()))
+      );
       allow delete: if false;
+    }
+
+    // Admin-managed landing page media URLs & project text overrides
+    match /site_content/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(docId) && isValidSiteContent(incoming());
+      allow delete: if isAdmin() && isValidId(docId);
     }
 
     // Private user profiles (PII protected)
@@ -354,7 +426,7 @@ service cloud.firestore {
         incoming().uid == uid &&
         incoming().createdAt == request.time &&
         (
-          (isAdmin()) ||
+          isAdmin() ||
           (
             isOwner(uid) &&
             incoming().email == request.auth.token.email &&
@@ -371,6 +443,7 @@ service cloud.firestore {
           isAdmin() ||
           (
             isOwner(uid) &&
+            existing().status == 'active' &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName', 'phone', 'city', 'bankAccountName', 'bankAccountNumber',
               'bankIfsc', 'upiId', 'updatedAt'
@@ -423,12 +496,17 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
+            isActiveUser() &&
             incoming().customerUid == request.auth.uid &&
             incoming().status == 'pending' &&
             incoming().totalPaidOut == 0 &&
             incoming().monthsPaid == 0 &&
-            !( 'approvedAt' in incoming() ) &&
-            !( 'coolingEndsAt' in incoming() )
+            !('approvedAt' in incoming()) &&
+            !('coolingEndsAt' in incoming()) &&
+            (
+              incoming().plotId == 'custom' ||
+              get(/databases/$(database)/documents/plots/$(incoming().plotId)).data.status == 'available'
+            )
           )
         );
       allow update: if isAdmin() && isValidId(purchaseId) && isValidPurchase(incoming()) &&
@@ -436,7 +514,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(purchaseId);
 
-      // Subcollection: 24-month payout schedule + cooling period (Master Gate)
+      // Subcollection: monthly payout schedule + cooling period
       match /payouts/{payoutId} {
         allow get: if isValidId(purchaseId) && isValidId(payoutId) && isSignedIn() && (
           isAdmin() ||
@@ -461,7 +539,7 @@ service cloud.firestore {
       }
     }
 
-    // Immutable financial transaction ledger
+    // Financial transaction ledger
     match /transactions/{txId} {
       allow get: if isValidId(txId) && isSignedIn() && (
         isAdmin() || existing().userUid == request.auth.uid
@@ -474,6 +552,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
+            isActiveUser() &&
             incoming().userUid == request.auth.uid &&
             incoming().type == 'purchase_payment' &&
             incoming().direction == 'debit' &&
@@ -538,7 +617,7 @@ service cloud.firestore {
         incoming().status == 'new' &&
         (
           incoming().source == 'landing' ||
-          (isVerifiedUser() && incoming().source == 'agent_assisted' && incoming().agentUid == request.auth.uid)
+          (isVerifiedUser() && isActiveUser() && incoming().source == 'agent_assisted' && incoming().agentUid == request.auth.uid)
         );
       allow update: if isAdmin() && isValidId(inquiryId) && isValidInquiry(incoming()) &&
         incoming().createdAt == existing().createdAt;

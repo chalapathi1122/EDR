@@ -4,10 +4,10 @@ import {
   doc,
   getDoc,
   getDocs,
-  increment,
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -43,10 +43,13 @@ import {
   type ProgramSettings,
   type Purchase,
   type ReferralRewardRecord,
+  type SiteContent,
+  type SiteProjectOverride,
   type TransactionRecord,
   type UserProfile,
   type UserRole,
   VALIDATION_LIMITS,
+  isSafeImageUrl,
 } from './types';
 
 function cleanOptional<T extends Record<string, unknown>>(obj: T): T {
@@ -59,42 +62,220 @@ function cleanOptional<T extends Record<string, unknown>>(obj: T): T {
   return out as T;
 }
 
-export async function fetchProgramSettings(): Promise<ProgramSettings> {
-  const path = 'settings/program';
+export async function fetchProgramSettings(isSignedIn = false): Promise<ProgramSettings> {
   try {
-    const snap = await getDoc(doc(db, 'settings', 'program'));
-    if (snap.exists()) {
-      return snap.data() as ProgramSettings;
+    if (isSignedIn) {
+      const fullSnap = await getDoc(doc(db, 'settings', 'program'));
+      if (fullSnap.exists()) {
+        return {
+          ...DEFAULT_PROGRAM_SETTINGS,
+          ...(fullSnap.data() as ProgramSettings),
+        } as ProgramSettings;
+      }
+    }
+    const publicSnap = await getDoc(doc(db, 'settings', 'public'));
+    if (publicSnap.exists()) {
+      return {
+        ...DEFAULT_PROGRAM_SETTINGS,
+        ...(publicSnap.data() as Partial<ProgramSettings>),
+        bankName: '',
+        accountNumber: '',
+        ifscCode: '',
+        upiId: '',
+      } as ProgramSettings;
     }
     return DEFAULT_PROGRAM_SETTINGS as ProgramSettings;
   } catch (error) {
-    console.warn('Using default program settings:', error);
+    console.warn('Using default program settings:', error instanceof Error ? error.message : 'unavailable');
     return DEFAULT_PROGRAM_SETTINGS as ProgramSettings;
   }
 }
 
 export async function saveProgramSettings(settings: Omit<ProgramSettings, 'updatedAt'>): Promise<void> {
+  const companyName = settings.companyName.trim().slice(0, 100);
+  const minInvestment = Number(settings.minInvestment);
+  const maxInvestment = Number(settings.maxInvestment);
+  const coolingMonths = Math.round(Number(settings.coolingMonths));
+  const payoutMonths = Math.round(Number(settings.payoutMonths));
+  const totalReturnPercent = Number(settings.totalReturnPercent);
+  const silverCommissionRate = Number(settings.silverCommissionRate);
+  const goldCommissionRate = Number(settings.goldCommissionRate);
+  const platinumCommissionRate = Number(settings.platinumCommissionRate);
+  const referralL1Rate = Number(settings.referralL1Rate);
+  const referralL2Rate = Number(settings.referralL2Rate);
+
+  if (companyName.length < 2) throw new Error('Company name must be at least 2 characters.');
+  if (!Number.isFinite(minInvestment) || minInvestment < 1000) {
+    throw new Error('Minimum investment must be at least ₹1,000.');
+  }
+  if (!Number.isFinite(maxInvestment) || maxInvestment < minInvestment || maxInvestment > 1000000000) {
+    throw new Error('Maximum investment must be greater than or equal to minimum investment (up to ₹100 Cr).');
+  }
+  if (!Number.isInteger(coolingMonths) || coolingMonths < 0 || coolingMonths > 12) {
+    throw new Error('Cooling months must be between 0 and 12.');
+  }
+  if (!Number.isInteger(payoutMonths) || payoutMonths < 1 || payoutMonths > 60) {
+    throw new Error('Payout months must be between 1 and 60.');
+  }
+  if (!Number.isFinite(totalReturnPercent) || totalReturnPercent < 1 || totalReturnPercent > 500) {
+    throw new Error('Total return percent must be between 1% and 500%.');
+  }
+  if (
+    !Number.isFinite(silverCommissionRate) || silverCommissionRate < 0 || silverCommissionRate > 25 ||
+    !Number.isFinite(goldCommissionRate) || goldCommissionRate < 0 || goldCommissionRate > 25 ||
+    !Number.isFinite(platinumCommissionRate) || platinumCommissionRate < 0 || platinumCommissionRate > 25
+  ) {
+    throw new Error('Agent commission rates must be between 0% and 25%.');
+  }
+  if (!Number.isFinite(referralL1Rate) || referralL1Rate < 0 || referralL1Rate > 20) {
+    throw new Error('Referral Level 1 rate must be between 0% and 20%.');
+  }
+  if (!Number.isFinite(referralL2Rate) || referralL2Rate < 0 || referralL2Rate > 10) {
+    throw new Error('Referral Level 2 rate must be between 0% and 10%.');
+  }
+
+  const supportPhone = (settings.supportPhone || '').trim().slice(0, 25);
+  const supportEmail = (settings.supportEmail || '').trim().slice(0, 120);
+
   const path = 'settings/program';
   try {
-    await setDoc(doc(db, 'settings', 'program'), {
-      companyName: settings.companyName.trim().slice(0, 100),
-      minInvestment: Number(settings.minInvestment),
-      maxInvestment: Number(settings.maxInvestment),
-      coolingMonths: Number(settings.coolingMonths),
-      payoutMonths: Number(settings.payoutMonths),
-      totalReturnPercent: Number(settings.totalReturnPercent),
-      silverCommissionRate: Number(settings.silverCommissionRate),
-      goldCommissionRate: Number(settings.goldCommissionRate),
-      platinumCommissionRate: Number(settings.platinumCommissionRate),
-      referralL1Rate: Number(settings.referralL1Rate),
-      referralL2Rate: Number(settings.referralL2Rate),
+    const batch = writeBatch(db);
+    // Private signed-in doc (includes escrow bank/UPI and agent commission tiers)
+    batch.set(doc(db, 'settings', 'program'), {
+      companyName,
+      minInvestment,
+      maxInvestment,
+      coolingMonths,
+      payoutMonths,
+      totalReturnPercent,
+      silverCommissionRate,
+      goldCommissionRate,
+      platinumCommissionRate,
+      referralL1Rate,
+      referralL2Rate,
       bankName: (settings.bankName || '').trim().slice(0, 120),
       accountName: (settings.accountName || '').trim().slice(0, 120),
       accountNumber: (settings.accountNumber || '').trim().slice(0, 40),
-      ifscCode: (settings.ifscCode || '').trim().slice(0, 20),
+      ifscCode: (settings.ifscCode || '').trim().toUpperCase().slice(0, 20),
       upiId: (settings.upiId || '').trim().slice(0, 80),
-      supportPhone: (settings.supportPhone || '').trim().slice(0, 25),
-      supportEmail: (settings.supportEmail || '').trim().slice(0, 120),
+      supportPhone,
+      supportEmail,
+      updatedAt: serverTimestamp(),
+    });
+    // Public landing doc (intentionally excludes bank/UPI credentials and private agent commission rates)
+    batch.set(doc(db, 'settings', 'public'), {
+      companyName,
+      minInvestment,
+      maxInvestment,
+      coolingMonths,
+      payoutMonths,
+      totalReturnPercent,
+      referralL1Rate,
+      referralL2Rate,
+      supportPhone,
+      supportEmail,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+function sanitizeSiteContent(raw: Partial<SiteContent>): SiteContent {
+  const out: SiteContent = {};
+  const urlFields = [
+    'heroImageUrl',
+    'buySellImageUrl',
+    'clubhouseImageUrl',
+    'siteVisitImageUrl',
+    'clearTitleImageUrl',
+  ] as const;
+
+  for (const field of urlFields) {
+    const val = raw[field];
+    if (typeof val === 'string' && isSafeImageUrl(val)) {
+      out[field] = val.trim();
+    }
+  }
+
+  if (raw.projectOverrides && typeof raw.projectOverrides === 'object') {
+    const cleanOverrides: Record<string, SiteProjectOverride> = {};
+    for (const [key, val] of Object.entries(raw.projectOverrides)) {
+      if (!VALIDATION_LIMITS.idPattern.test(key) || !val || typeof val !== 'object') continue;
+      const entry: SiteProjectOverride = {};
+      if (typeof val.imageUrl === 'string' && isSafeImageUrl(val.imageUrl)) {
+        entry.imageUrl = val.imageUrl.trim();
+      }
+      if (typeof val.name === 'string' && val.name.trim()) {
+        entry.name = val.name.trim().slice(0, 120);
+      }
+      if (typeof val.location === 'string' && val.location.trim()) {
+        entry.location = val.location.trim().slice(0, 160);
+      }
+      if (typeof val.pricePerSqFtRange === 'string' && val.pricePerSqFtRange.trim()) {
+        entry.pricePerSqFtRange = val.pricePerSqFtRange.trim().slice(0, 60);
+      }
+      if (typeof val.description === 'string' && val.description.trim()) {
+        entry.description = val.description.trim().slice(0, VALIDATION_LIMITS.descriptionMax);
+      }
+      if (Object.keys(entry).length > 0) {
+        cleanOverrides[key] = entry;
+      }
+    }
+    if (Object.keys(cleanOverrides).length > 0) {
+      out.projectOverrides = cleanOverrides;
+    }
+  }
+  return out;
+}
+
+export async function fetchSiteContent(): Promise<SiteContent> {
+  try {
+    const snap = await getDoc(doc(db, 'site_content', 'global'));
+    if (snap.exists()) {
+      return sanitizeSiteContent(snap.data() as Partial<SiteContent>);
+    }
+    return {};
+  } catch (error) {
+    console.warn('Using default site media:', error instanceof Error ? error.message : 'unavailable');
+    return {};
+  }
+}
+
+export async function saveSiteContent(content: Omit<SiteContent, 'updatedAt'>): Promise<void> {
+  const path = 'site_content/global';
+  const urlFields = [
+    ['heroImageUrl', 'Hero Banner Image'],
+    ['buySellImageUrl', 'Buy / Sell Desk Image'],
+    ['clubhouseImageUrl', 'Clubhouse Gallery Image'],
+    ['siteVisitImageUrl', 'Site Visit Gallery Image'],
+    ['clearTitleImageUrl', 'Clear Title Gallery Image'],
+  ] as const;
+
+  for (const [key, label] of urlFields) {
+    const val = content[key];
+    if (typeof val === 'string' && val.trim().length > 0 && !isSafeImageUrl(val)) {
+      throw new Error(`${label} must be an https:// URL or a site path starting with "/".`);
+    }
+  }
+
+  if (content.projectOverrides) {
+    for (const [projectKey, override] of Object.entries(content.projectOverrides)) {
+      if (
+        typeof override.imageUrl === 'string' &&
+        override.imageUrl.trim().length > 0 &&
+        !isSafeImageUrl(override.imageUrl)
+      ) {
+        throw new Error(`Project image URL for "${projectKey}" must be an https:// URL or start with "/".`);
+      }
+    }
+  }
+
+  const sanitized = sanitizeSiteContent(content);
+  try {
+    await setDoc(doc(db, 'site_content', 'global'), {
+      ...sanitized,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -304,20 +485,31 @@ export async function createOrUpdatePlot(
 ): Promise<string> {
   const id = existingId || generateDocId('plot');
   const path = `plots/${id}`;
-  const monthlyPayout = Math.round(plotData.price / (settings.payoutMonths || 24));
+  const areaSqYds = Number(plotData.areaSqYds);
+  const price = Number(plotData.price);
+  if (plotData.projectName.trim().length < 2) throw new Error('Project name is required.');
+  if (plotData.plotNumber.trim().length < 1) throw new Error('Plot number is required.');
+  if (!Number.isFinite(areaSqYds) || areaSqYds <= 0 || areaSqYds > 100000) {
+    throw new Error('Plot area must be between 1 and 100,000 Sq.Yds.');
+  }
+  if (!Number.isFinite(price) || price < 10000 || price > 100000000) {
+    throw new Error('Plot price must be between ₹10,000 and ₹10,00,00,000.');
+  }
+  const safePayoutMonths = Math.max(1, Math.min(60, Math.round(settings.payoutMonths || 24)));
+  const monthlyPayout = Math.round(price / safePayoutMonths);
   try {
     if (existingId) {
       await updateDoc(doc(db, 'plots', id), {
         projectName: plotData.projectName.trim().slice(0, 120),
         plotNumber: plotData.plotNumber.trim().slice(0, 40),
         location: plotData.location.trim().slice(0, 160),
-        areaSqYds: Number(plotData.areaSqYds),
-        price: Number(plotData.price),
+        areaSqYds,
+        price,
         facing: plotData.facing.trim().slice(0, 40),
         approval: plotData.approval.trim().slice(0, 60),
         status: plotData.status,
-        coolingMonths: Number(plotData.coolingMonths),
-        payoutMonths: Number(plotData.payoutMonths),
+        coolingMonths: Math.max(0, Math.min(12, Math.round(Number(plotData.coolingMonths)))),
+        payoutMonths: Math.max(1, Math.min(60, Math.round(Number(plotData.payoutMonths)))),
         monthlyPayout,
         imageKey: plotData.imageKey.trim().slice(0, 80),
         description: plotData.description.trim().slice(0, VALIDATION_LIMITS.descriptionMax),
@@ -328,13 +520,13 @@ export async function createOrUpdatePlot(
         projectName: plotData.projectName.trim().slice(0, 120),
         plotNumber: plotData.plotNumber.trim().slice(0, 40),
         location: plotData.location.trim().slice(0, 160),
-        areaSqYds: Number(plotData.areaSqYds),
-        price: Number(plotData.price),
+        areaSqYds,
+        price,
         facing: plotData.facing.trim().slice(0, 40),
         approval: plotData.approval.trim().slice(0, 60),
         status: plotData.status,
-        coolingMonths: Number(plotData.coolingMonths),
-        payoutMonths: Number(plotData.payoutMonths),
+        coolingMonths: Math.max(0, Math.min(12, Math.round(Number(plotData.coolingMonths)))),
+        payoutMonths: Math.max(1, Math.min(60, Math.round(Number(plotData.payoutMonths)))),
         monthlyPayout,
         imageKey: plotData.imageKey.trim().slice(0, 80),
         description: plotData.description.trim().slice(0, VALIDATION_LIMITS.descriptionMax),
@@ -349,9 +541,29 @@ export async function createOrUpdatePlot(
 }
 
 export async function deletePlot(plotId: string): Promise<void> {
+  const plotRef = doc(db, 'plots', plotId);
   try {
-    await deleteDoc(doc(db, 'plots', plotId));
+    const plotSnap = await getDoc(plotRef);
+    if (!plotSnap.exists()) return;
+    const plotData = plotSnap.data() as Plot;
+    if (plotData.status === 'reserved' || plotData.status === 'sold') {
+      throw new Error(`Cannot delete plot ${plotData.plotNumber} because it is marked ${plotData.status}.`);
+    }
+    const linkedSnap = await getDocs(
+      query(collection(db, 'purchases'), where('plotId', '==', plotId), limit(5))
+    );
+    const hasBlockingPurchase = linkedSnap.docs.some((d) => {
+      const st = (d.data() as Purchase).status;
+      return st === 'pending' || st === 'active' || st === 'completed';
+    });
+    if (hasBlockingPurchase) {
+      throw new Error(`Cannot delete plot ${plotData.plotNumber} because it has linked purchase records.`);
+    }
+    await deleteDoc(plotRef);
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Cannot delete plot')) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.DELETE, `plots/${plotId}`);
   }
 }
@@ -1028,8 +1240,11 @@ export async function submitPlotPurchase(params: {
   notes?: string;
   settings: ProgramSettings;
 }): Promise<string> {
+  if (params.customer.status === 'suspended') {
+    throw new Error('Your account is suspended and cannot submit new purchases.');
+  }
   const amount = Math.round(params.plot ? params.plot.price : params.customAmount || 0);
-  if (amount < params.settings.minInvestment || amount > params.settings.maxInvestment) {
+  if (!Number.isFinite(amount) || amount < params.settings.minInvestment || amount > params.settings.maxInvestment) {
     throw new Error(
       `Investment amount must be between ₹${params.settings.minInvestment.toLocaleString('en-IN')} and ₹${params.settings.maxInvestment.toLocaleString('en-IN')}.`
     );
@@ -1061,7 +1276,7 @@ export async function submitPlotPurchase(params: {
 
   const purchaseId = generateDocId('pur');
   const purchaseCode = generateShortCode('EDR-P');
-  const txId = generateDocId('tx');
+  const txId = `tx_buy_${purchaseId}`;
   const txCode = generateShortCode('TXN');
   const breakdown = getCashbackBreakdown(
     amount,
@@ -1122,12 +1337,26 @@ export async function submitPlotPurchase(params: {
   };
 
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'purchases', purchaseId), purchaseDoc);
-    batch.set(doc(db, 'transactions', txId), txDoc);
-    await batch.commit();
+    await runTransaction(db, async (tx) => {
+      if (params.plot) {
+        const plotRef = doc(db, 'plots', params.plot.id);
+        const plotSnap = await tx.get(plotRef);
+        if (!plotSnap.exists()) {
+          throw new Error('Selected plot is no longer available in inventory.');
+        }
+        const livePlot = plotSnap.data() as Plot;
+        if (livePlot.status !== 'available') {
+          throw new Error(`Plot ${livePlot.plotNumber} is currently ${livePlot.status} and cannot be booked.`);
+        }
+      }
+      tx.set(doc(db, 'purchases', purchaseId), purchaseDoc);
+      tx.set(doc(db, 'transactions', txId), txDoc);
+    });
     return purchaseId;
   } catch (error) {
+    if (error instanceof Error && (error.message.includes('no longer available') || error.message.includes('cannot be booked'))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `purchases/${purchaseId}`);
   }
 }
@@ -1140,167 +1369,201 @@ export async function adminApprovePurchase(
     throw new Error('Only pending purchases can be approved.');
   }
 
-  const now = new Date();
-  const coolingEndDate = new Date(
-    now.getFullYear(),
-    now.getMonth() + purchase.coolingMonths,
-    Math.min(now.getDate(), 28)
-  );
-  const schedule = buildReturnSchedule(
-    purchase.amount,
-    purchase.coolingMonths,
-    purchase.payoutMonths,
-    settings.totalReturnPercent,
-    now
-  );
-
   try {
-    // Look up agent rate & referrer L1/L2 before writing batch
-    let agentRate = settings.silverCommissionRate;
-    if (purchase.agentUid) {
-      const agentSnap = await getDoc(doc(db, 'users', purchase.agentUid));
-      if (agentSnap.exists()) {
-        const agentData = agentSnap.data() as UserProfile;
-        agentRate = agentData.commissionRate || getTierRate(agentData.commissionTier, settings);
-      }
-    }
-
-    let referrerL1: UserProfile | null = null;
-    let referrerL2: UserProfile | null = null;
-    if (purchase.referrerUid) {
-      const ref1Snap = await getDoc(doc(db, 'users', purchase.referrerUid));
-      if (ref1Snap.exists()) {
-        referrerL1 = ref1Snap.data() as UserProfile;
-        if (referrerL1.referredByUid && referrerL1.referredByUid !== purchase.customerUid) {
-          const ref2Snap = await getDoc(doc(db, 'users', referrerL1.referredByUid));
-          if (ref2Snap.exists()) {
-            referrerL2 = ref2Snap.data() as UserProfile;
-          }
-        }
-      }
-    }
-
-    // Mark original pending purchase_payment transaction completed
+    // Query linked payment transaction IDs outside transaction (queries are disallowed inside transactions)
     const txQuery = query(
       collection(db, 'transactions'),
       where('purchaseId', '==', purchase.id),
       where('type', '==', 'purchase_payment'),
       limit(5)
     );
-    const txSnap = await getDocs(txQuery);
+    const txQuerySnap = await getDocs(txQuery);
+    const txRefs = txQuerySnap.docs.map((d) => d.ref);
 
-    const batch = writeBatch(db);
+    // Pre-read referrer L1's referredByUid hint so we can fetch L2 inside the transaction
+    let ref2HintUid: string | undefined;
+    if (purchase.referrerUid) {
+      const ref1HintSnap = await getDoc(doc(db, 'users', purchase.referrerUid));
+      if (ref1HintSnap.exists()) {
+        const hint = ref1HintSnap.data() as UserProfile;
+        if (hint.referredByUid && hint.referredByUid !== purchase.customerUid) {
+          ref2HintUid = hint.referredByUid;
+        }
+      }
+    }
 
-    batch.update(doc(db, 'purchases', purchase.id), {
-      status: 'active',
-      approvedAt: now.toISOString(),
-      coolingEndsAt: coolingEndDate.toISOString(),
-      updatedAt: serverTimestamp(),
-    });
+    const now = new Date();
+    const commDocId = `comm_${purchase.id}`;
+    const ref1DocId = `ref1_${purchase.id}`;
+    const ref2DocId = `ref2_${purchase.id}`;
 
-    if (purchase.plotId && purchase.plotId !== 'custom') {
-      const plotRef = doc(db, 'plots', purchase.plotId);
-      const plotSnap = await getDoc(plotRef);
-      if (plotSnap.exists()) {
-        batch.update(plotRef, {
+    await runTransaction(db, async (tx) => {
+      const purchaseRef = doc(db, 'purchases', purchase.id);
+      const purchaseSnap = await tx.get(purchaseRef);
+      if (!purchaseSnap.exists()) {
+        throw new Error('Purchase record not found.');
+      }
+      const livePurchase = purchaseSnap.data() as Omit<Purchase, 'id'>;
+      if (livePurchase.status !== 'pending') {
+        throw new Error(`Purchase ${livePurchase.purchaseCode} was already ${livePurchase.status}.`);
+      }
+
+      // Guard linked plot availability inside transaction
+      const plotRef = livePurchase.plotId && livePurchase.plotId !== 'custom'
+        ? doc(db, 'plots', livePurchase.plotId)
+        : null;
+      const plotSnap = plotRef ? await tx.get(plotRef) : null;
+      if (plotSnap && plotSnap.exists() && (plotSnap.data() as Plot).status === 'sold') {
+        throw new Error('Linked plot is already marked sold. Reject this duplicate request instead.');
+      }
+
+      // Read agent, referrers, and payment tx docs inside transaction
+      const agentSnap = livePurchase.agentUid ? await tx.get(doc(db, 'users', livePurchase.agentUid)) : null;
+      const ref1Snap = livePurchase.referrerUid ? await tx.get(doc(db, 'users', livePurchase.referrerUid)) : null;
+      const ref2Snap = ref2HintUid ? await tx.get(doc(db, 'users', ref2HintUid)) : null;
+      const existingCommSnap = livePurchase.agentUid ? await tx.get(doc(db, 'commissions', commDocId)) : null;
+      const existingRef1Snap = livePurchase.referrerUid ? await tx.get(doc(db, 'referrals', ref1DocId)) : null;
+      const existingRef2Snap = ref2HintUid ? await tx.get(doc(db, 'referrals', ref2DocId)) : null;
+      const liveTxSnaps = await Promise.all(txRefs.map((ref) => tx.get(ref)));
+
+      let agentRate = settings.silverCommissionRate;
+      if (agentSnap && agentSnap.exists()) {
+        const agentData = agentSnap.data() as UserProfile;
+        agentRate = agentData.commissionRate || getTierRate(agentData.commissionTier, settings);
+      }
+      const referrerL1 = ref1Snap && ref1Snap.exists() ? (ref1Snap.data() as UserProfile) : null;
+      const referrerL2 =
+        referrerL1 &&
+        ref2Snap &&
+        ref2Snap.exists() &&
+        referrerL1.referredByUid === ref2HintUid &&
+        ref2HintUid !== livePurchase.customerUid
+          ? (ref2Snap.data() as UserProfile)
+          : null;
+
+      const coolingEndDate = new Date(
+        now.getFullYear(),
+        now.getMonth() + livePurchase.coolingMonths,
+        Math.min(now.getDate(), 28)
+      );
+      const schedule = buildReturnSchedule(
+        livePurchase.amount,
+        livePurchase.coolingMonths,
+        livePurchase.payoutMonths,
+        settings.totalReturnPercent,
+        now
+      );
+
+      tx.update(purchaseRef, {
+        status: 'active',
+        approvedAt: now.toISOString(),
+        coolingEndsAt: coolingEndDate.toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (plotRef && plotSnap && plotSnap.exists()) {
+        tx.update(plotRef, {
           status: 'sold',
           updatedAt: serverTimestamp(),
         });
       }
-    }
 
-    txSnap.docs.forEach((d) => {
-      batch.update(d.ref, {
-        status: 'completed',
-        updatedAt: serverTimestamp(),
+      liveTxSnaps.forEach((s) => {
+        if (s.exists() && (s.data() as TransactionRecord).status === 'pending') {
+          tx.update(s.ref, {
+            status: 'completed',
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
+
+      // Generate cooling + monthly payout installments deterministically
+      schedule.forEach((row) => {
+        const payoutId = `m${String(row.monthNumber).padStart(2, '0')}`;
+        tx.set(doc(db, 'purchases', purchase.id, 'payouts', payoutId), {
+          purchaseId: purchase.id,
+          customerUid: livePurchase.customerUid,
+          customerName: livePurchase.customerName,
+          monthNumber: row.monthNumber,
+          dueMonthLabel: row.dueMonthLabel,
+          dueDateIso: row.dueDateIso,
+          amount: row.payoutAmount,
+          status: row.isCooling ? 'cooling' : 'scheduled',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      // Idempotent Agent Commission (deterministic doc ID)
+      if (livePurchase.agentUid && livePurchase.agentCode && existingCommSnap && !existingCommSnap.exists()) {
+        const commissionAmount = Math.round((livePurchase.amount * agentRate) / 100);
+        tx.set(doc(db, 'commissions', commDocId), {
+          commissionCode: generateShortCode('COM'),
+          agentUid: livePurchase.agentUid,
+          agentCode: livePurchase.agentCode,
+          agentName: livePurchase.agentName || 'Partner Agent',
+          purchaseId: purchase.id,
+          purchaseCode: livePurchase.purchaseCode,
+          customerName: livePurchase.customerName,
+          plotLabel: livePurchase.plotLabel,
+          saleAmount: livePurchase.amount,
+          ratePercent: agentRate,
+          commissionAmount,
+          status: 'approved',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // Idempotent Level 1 Referral Bonus
+      if (referrerL1 && existingRef1Snap && !existingRef1Snap.exists()) {
+        const bonus1 = Math.round((livePurchase.amount * settings.referralL1Rate) / 100);
+        tx.set(doc(db, 'referrals', ref1DocId), {
+          referralCode: livePurchase.referrerCode || referrerL1.referralCode,
+          referrerUid: referrerL1.uid,
+          referrerName: referrerL1.fullName,
+          referredUid: livePurchase.customerUid,
+          referredName: livePurchase.customerName,
+          level: 1,
+          purchaseId: purchase.id,
+          purchaseCode: livePurchase.purchaseCode,
+          purchaseAmount: livePurchase.amount,
+          ratePercent: settings.referralL1Rate,
+          bonusAmount: bonus1,
+          status: 'approved',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // Idempotent Level 2 Referral Bonus
+      if (referrerL2 && settings.referralL2Rate > 0 && existingRef2Snap && !existingRef2Snap.exists()) {
+        const bonus2 = Math.round((livePurchase.amount * settings.referralL2Rate) / 100);
+        tx.set(doc(db, 'referrals', ref2DocId), {
+          referralCode: referrerL2.referralCode,
+          referrerUid: referrerL2.uid,
+          referrerName: referrerL2.fullName,
+          referredUid: livePurchase.customerUid,
+          referredName: livePurchase.customerName,
+          level: 2,
+          purchaseId: purchase.id,
+          purchaseCode: livePurchase.purchaseCode,
+          purchaseAmount: livePurchase.amount,
+          ratePercent: settings.referralL2Rate,
+          bonusAmount: bonus2,
+          status: 'approved',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
     });
-
-    // Generate 1 cooling installment + 24 payout installments
-    schedule.forEach((row) => {
-      const payoutId = `m${String(row.monthNumber).padStart(2, '0')}`;
-      batch.set(doc(db, 'purchases', purchase.id, 'payouts', payoutId), {
-        purchaseId: purchase.id,
-        customerUid: purchase.customerUid,
-        customerName: purchase.customerName,
-        monthNumber: row.monthNumber,
-        dueMonthLabel: row.dueMonthLabel,
-        dueDateIso: row.dueDateIso,
-        amount: row.payoutAmount,
-        status: row.isCooling ? 'cooling' : 'scheduled',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    });
-
-    // Auto-create Agent Commission
-    if (purchase.agentUid && purchase.agentCode) {
-      const commId = generateDocId('comm');
-      const commissionAmount = Math.round((purchase.amount * agentRate) / 100);
-      batch.set(doc(db, 'commissions', commId), {
-        commissionCode: generateShortCode('COM'),
-        agentUid: purchase.agentUid,
-        agentCode: purchase.agentCode,
-        agentName: purchase.agentName || 'Partner Agent',
-        purchaseId: purchase.id,
-        purchaseCode: purchase.purchaseCode,
-        customerName: purchase.customerName,
-        plotLabel: purchase.plotLabel,
-        saleAmount: purchase.amount,
-        ratePercent: agentRate,
-        commissionAmount,
-        status: 'approved',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    // Auto-create Level 1 Referral Bonus
-    if (referrerL1) {
-      const refId1 = generateDocId('ref1');
-      const bonus1 = Math.round((purchase.amount * settings.referralL1Rate) / 100);
-      batch.set(doc(db, 'referrals', refId1), {
-        referralCode: purchase.referrerCode || referrerL1.referralCode,
-        referrerUid: referrerL1.uid,
-        referrerName: referrerL1.fullName,
-        referredUid: purchase.customerUid,
-        referredName: purchase.customerName,
-        level: 1,
-        purchaseId: purchase.id,
-        purchaseCode: purchase.purchaseCode,
-        purchaseAmount: purchase.amount,
-        ratePercent: settings.referralL1Rate,
-        bonusAmount: bonus1,
-        status: 'approved',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    // Auto-create Level 2 Referral Bonus
-    if (referrerL2 && settings.referralL2Rate > 0) {
-      const refId2 = generateDocId('ref2');
-      const bonus2 = Math.round((purchase.amount * settings.referralL2Rate) / 100);
-      batch.set(doc(db, 'referrals', refId2), {
-        referralCode: referrerL2.referralCode,
-        referrerUid: referrerL2.uid,
-        referrerName: referrerL2.fullName,
-        referredUid: purchase.customerUid,
-        referredName: purchase.customerName,
-        level: 2,
-        purchaseId: purchase.id,
-        purchaseCode: purchase.purchaseCode,
-        purchaseAmount: purchase.amount,
-        ratePercent: settings.referralL2Rate,
-        bonusAmount: bonus2,
-        status: 'approved',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    await batch.commit();
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('already') || error.message.includes('not found'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `purchases/${purchase.id}`);
   }
 }
@@ -1313,17 +1576,48 @@ export async function adminRejectPurchase(purchase: Purchase): Promise<void> {
       where('type', '==', 'purchase_payment'),
       limit(5)
     );
-    const txSnap = await getDocs(txQuery);
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'purchases', purchase.id), {
-      status: 'rejected',
-      updatedAt: serverTimestamp(),
+    const txQuerySnap = await getDocs(txQuery);
+    const txRefs = txQuerySnap.docs.map((d) => d.ref);
+
+    await runTransaction(db, async (tx) => {
+      const purchaseRef = doc(db, 'purchases', purchase.id);
+      const purchaseSnap = await tx.get(purchaseRef);
+      if (!purchaseSnap.exists()) {
+        throw new Error('Purchase record not found.');
+      }
+      const livePurchase = purchaseSnap.data() as Omit<Purchase, 'id'>;
+      if (livePurchase.status !== 'pending') {
+        throw new Error(`Only pending purchases can be rejected (current status: ${livePurchase.status}).`);
+      }
+
+      const plotRef = livePurchase.plotId && livePurchase.plotId !== 'custom'
+        ? doc(db, 'plots', livePurchase.plotId)
+        : null;
+      const plotSnap = plotRef ? await tx.get(plotRef) : null;
+      const liveTxSnaps = await Promise.all(txRefs.map((ref) => tx.get(ref)));
+
+      tx.update(purchaseRef, {
+        status: 'rejected',
+        updatedAt: serverTimestamp(),
+      });
+
+      if (plotRef && plotSnap && plotSnap.exists() && (plotSnap.data() as Plot).status === 'reserved') {
+        tx.update(plotRef, {
+          status: 'available',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      liveTxSnaps.forEach((s) => {
+        if (s.exists() && (s.data() as TransactionRecord).status === 'pending') {
+          tx.update(s.ref, { status: 'failed', updatedAt: serverTimestamp() });
+        }
+      });
     });
-    txSnap.docs.forEach((d) => {
-      batch.update(d.ref, { status: 'failed', updatedAt: serverTimestamp() });
-    });
-    await batch.commit();
   } catch (error) {
+    if (error instanceof Error && (error.message.includes('Only pending') || error.message.includes('not found'))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.UPDATE, `purchases/${purchase.id}`);
   }
 }
@@ -1335,52 +1629,76 @@ export async function adminMarkPayoutStatus(params: {
   utrReference: string;
   currentPaidCount?: number;
 }): Promise<void> {
-  const { purchase, installment, status, utrReference, currentPaidCount } = params;
+  const { purchase, installment, status, utrReference } = params;
   const path = `purchases/${purchase.id}/payouts/${installment.id}`;
+  const cleanUtr = utrReference.trim().slice(0, 100);
+  const txDocId = `tx_pay_${purchase.id}_${installment.id}`;
   try {
-    const batch = writeBatch(db);
-    const wasPaid = installment.status === 'paid';
-    const becomingPaid = status === 'paid' && !wasPaid;
+    await runTransaction(db, async (tx) => {
+      const purchaseRef = doc(db, 'purchases', purchase.id);
+      const instRef = doc(db, 'purchases', purchase.id, 'payouts', installment.id);
+      const ledgerRef = doc(db, 'transactions', txDocId);
 
-    batch.update(doc(db, 'purchases', purchase.id, 'payouts', installment.id), cleanOptional({
-      status,
-      utrReference: utrReference.trim().slice(0, 100),
-      paidAt: becomingPaid ? new Date().toISOString() : installment.paidAt,
-      updatedAt: serverTimestamp(),
-    }));
+      const [purchaseSnap, instSnap, ledgerSnap] = await Promise.all([
+        tx.get(purchaseRef),
+        tx.get(instRef),
+        tx.get(ledgerRef),
+      ]);
 
-    if (becomingPaid && installment.amount > 0) {
-      const basePaid = typeof currentPaidCount === 'number'
-        ? Math.max(purchase.monthsPaid, currentPaidCount)
-        : purchase.monthsPaid;
-      const nextMonthsPaid = basePaid + 1;
-      const isCompleted = nextMonthsPaid >= purchase.payoutMonths;
-      batch.update(doc(db, 'purchases', purchase.id), {
-        totalPaidOut: increment(installment.amount),
-        monthsPaid: increment(1),
-        status: isCompleted ? 'completed' : 'active',
+      if (!purchaseSnap.exists() || !instSnap.exists()) {
+        throw new Error('Payout installment record not found.');
+      }
+
+      const livePurchase = purchaseSnap.data() as Omit<Purchase, 'id'>;
+      const liveInst = instSnap.data() as Omit<PayoutInstallment, 'id'>;
+
+      if (liveInst.status === 'paid' && status === 'paid') {
+        throw new Error(`Month ${liveInst.monthNumber} is already marked as paid.`);
+      }
+
+      const becomingPaid = status === 'paid' && liveInst.status !== 'paid';
+
+      tx.update(instRef, cleanOptional({
+        status,
+        utrReference: cleanUtr,
+        paidAt: becomingPaid ? new Date().toISOString() : liveInst.paidAt,
         updatedAt: serverTimestamp(),
-      });
+      }));
 
-      const txId = generateDocId('tx');
-      batch.set(doc(db, 'transactions', txId), {
-        txCode: generateShortCode('PAY'),
-        userUid: purchase.customerUid,
-        purchaseId: purchase.id,
-        type: 'monthly_payout',
-        direction: 'credit',
-        amount: installment.amount,
-        status: 'completed',
-        paymentMode: 'rtgs_neft',
-        reference: (utrReference || `MONTH-${installment.monthNumber}`).trim().slice(0, 100),
-        description: `Monthly return payout (${installment.dueMonthLabel}) · ${purchase.purchaseCode}`,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
+      if (becomingPaid && liveInst.amount > 0) {
+        const nextMonthsPaid = livePurchase.monthsPaid + 1;
+        const nextTotalPaidOut = Number((livePurchase.totalPaidOut + liveInst.amount).toFixed(2));
+        const isCompleted = nextMonthsPaid >= livePurchase.payoutMonths;
 
-    await batch.commit();
+        tx.update(purchaseRef, {
+          totalPaidOut: nextTotalPaidOut,
+          monthsPaid: nextMonthsPaid,
+          status: isCompleted ? 'completed' : 'active',
+          updatedAt: serverTimestamp(),
+        });
+
+        if (!ledgerSnap.exists()) {
+          tx.set(ledgerRef, {
+            txCode: generateShortCode('PAY'),
+            userUid: livePurchase.customerUid,
+            purchaseId: purchase.id,
+            type: 'monthly_payout',
+            direction: 'credit',
+            amount: liveInst.amount,
+            status: 'completed',
+            paymentMode: 'rtgs_neft',
+            reference: cleanUtr || `MONTH-${liveInst.monthNumber}`,
+            description: `Monthly return payout (${liveInst.dueMonthLabel}) · ${livePurchase.purchaseCode}`,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    });
   } catch (error) {
+    if (error instanceof Error && (error.message.includes('already marked') || error.message.includes('not found'))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -1389,33 +1707,50 @@ export async function adminDisburseCommission(
   commission: CommissionRecord,
   utrReference: string
 ): Promise<void> {
+  const cleanUtr = utrReference.trim().slice(0, 100);
+  const txDocId = `tx_comm_${commission.id}`;
   try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'commissions', commission.id), {
-      status: 'paid',
-      utrReference: utrReference.trim().slice(0, 100),
-      paidAt: new Date().toISOString(),
-      updatedAt: serverTimestamp(),
-    });
+    await runTransaction(db, async (tx) => {
+      const commRef = doc(db, 'commissions', commission.id);
+      const ledgerRef = doc(db, 'transactions', txDocId);
+      const [commSnap, ledgerSnap] = await Promise.all([tx.get(commRef), tx.get(ledgerRef)]);
 
-    const txId = generateDocId('tx');
-    batch.set(doc(db, 'transactions', txId), {
-      txCode: generateShortCode('CTX'),
-      userUid: commission.agentUid,
-      purchaseId: commission.purchaseId,
-      type: 'commission_payout',
-      direction: 'credit',
-      amount: commission.commissionAmount,
-      status: 'completed',
-      paymentMode: 'rtgs_neft',
-      reference: utrReference.trim().slice(0, 100),
-      description: `Agent commission (${commission.ratePercent}%) on ${commission.purchaseCode}`,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+      if (!commSnap.exists()) {
+        throw new Error('Commission record not found.');
+      }
+      const liveComm = commSnap.data() as Omit<CommissionRecord, 'id'>;
+      if (liveComm.status === 'paid' || liveComm.status === 'cancelled') {
+        throw new Error(`Commission is already ${liveComm.status}.`);
+      }
 
-    await batch.commit();
+      tx.update(commRef, {
+        status: 'paid',
+        utrReference: cleanUtr,
+        paidAt: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (!ledgerSnap.exists()) {
+        tx.set(ledgerRef, {
+          txCode: generateShortCode('CTX'),
+          userUid: liveComm.agentUid,
+          purchaseId: liveComm.purchaseId,
+          type: 'commission_payout',
+          direction: 'credit',
+          amount: liveComm.commissionAmount,
+          status: 'completed',
+          paymentMode: 'rtgs_neft',
+          reference: cleanUtr,
+          description: `Agent commission (${liveComm.ratePercent}%) on ${liveComm.purchaseCode}`,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
   } catch (error) {
+    if (error instanceof Error && (error.message.includes('already') || error.message.includes('not found'))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `commissions/${commission.id}`);
   }
 }
@@ -1424,33 +1759,50 @@ export async function adminDisburseReferral(
   referral: ReferralRewardRecord,
   utrReference: string
 ): Promise<void> {
+  const cleanUtr = utrReference.trim().slice(0, 100);
+  const txDocId = `tx_ref_${referral.id}`;
   try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'referrals', referral.id), {
-      status: 'paid',
-      utrReference: utrReference.trim().slice(0, 100),
-      paidAt: new Date().toISOString(),
-      updatedAt: serverTimestamp(),
-    });
+    await runTransaction(db, async (tx) => {
+      const refDoc = doc(db, 'referrals', referral.id);
+      const ledgerRef = doc(db, 'transactions', txDocId);
+      const [refSnap, ledgerSnap] = await Promise.all([tx.get(refDoc), tx.get(ledgerRef)]);
 
-    const txId = generateDocId('tx');
-    batch.set(doc(db, 'transactions', txId), {
-      txCode: generateShortCode('RTX'),
-      userUid: referral.referrerUid,
-      purchaseId: referral.purchaseId,
-      type: 'referral_payout',
-      direction: 'credit',
-      amount: referral.bonusAmount,
-      status: 'completed',
-      paymentMode: 'bank_transfer',
-      reference: utrReference.trim().slice(0, 100),
-      description: `Level ${referral.level} referral bonus (${referral.ratePercent}%) from ${referral.referredName}`,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+      if (!refSnap.exists()) {
+        throw new Error('Referral reward record not found.');
+      }
+      const liveRef = refSnap.data() as Omit<ReferralRewardRecord, 'id'>;
+      if (liveRef.status === 'paid' || liveRef.status === 'cancelled') {
+        throw new Error(`Referral reward is already ${liveRef.status}.`);
+      }
 
-    await batch.commit();
+      tx.update(refDoc, {
+        status: 'paid',
+        utrReference: cleanUtr,
+        paidAt: new Date().toISOString(),
+        updatedAt: serverTimestamp(),
+      });
+
+      if (!ledgerSnap.exists()) {
+        tx.set(ledgerRef, {
+          txCode: generateShortCode('RTX'),
+          userUid: liveRef.referrerUid,
+          purchaseId: liveRef.purchaseId,
+          type: 'referral_payout',
+          direction: 'credit',
+          amount: liveRef.bonusAmount,
+          status: 'completed',
+          paymentMode: 'bank_transfer',
+          reference: cleanUtr,
+          description: `Level ${liveRef.level} referral bonus (${liveRef.ratePercent}%) from ${liveRef.referredName}`,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
   } catch (error) {
+    if (error instanceof Error && (error.message.includes('already') || error.message.includes('not found'))) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, `referrals/${referral.id}`);
   }
 }

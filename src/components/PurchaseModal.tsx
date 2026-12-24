@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { formatINR, formatINRCompact, normalizeCode } from '../lib/finance';
 import { lookupCode, submitPlotPurchase } from '../lib/firestoreService';
@@ -21,9 +21,17 @@ export function PurchaseModal({
   onClose,
   onSuccess,
 }: PurchaseModalProps) {
-  const [customAmount, setCustomAmount] = useState<number>(
-    prefillAmount || settings.minInvestment
-  );
+  const clampedPrefill =
+    typeof prefillAmount === 'number' && Number.isFinite(prefillAmount)
+      ? Math.min(settings.maxInvestment, Math.max(settings.minInvestment, prefillAmount))
+      : settings.minInvestment;
+  const [customAmount, setCustomAmount] = useState<number>(clampedPrefill);
+
+  useEffect(() => {
+    if (typeof prefillAmount === 'number' && Number.isFinite(prefillAmount)) {
+      setCustomAmount(Math.min(settings.maxInvestment, Math.max(settings.minInvestment, prefillAmount)));
+    }
+  }, [prefillAmount, settings.minInvestment, settings.maxInvestment]);
   const [customLabel, setCustomLabel] = useState('Custom Plot Allocation');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('rtgs_neft');
   const [paymentReference, setPaymentReference] = useState('');
@@ -171,13 +179,25 @@ export function PurchaseModal({
           {/* Company Bank / UPI Details */}
           <div className="p-4 border border-[#E2E6E4] bg-[#F8F9FA] text-xs space-y-1.5">
             <p className="font-semibold text-[#111C1A] mb-2">EDR GROUPS PVT LTD Escrow Payment Details</p>
-            <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[#4A5754]">
-              <p>Bank: <span className="text-[#111C1A] font-medium">{settings.bankName}</span></p>
-              <p>Beneficiary: <span className="text-[#111C1A] font-medium">{settings.accountName}</span></p>
-              <p>Account No: <span className="font-mono-num text-[#111C1A] font-medium">{settings.accountNumber}</span></p>
-              <p>IFSC: <span className="font-mono-num text-[#111C1A] font-medium">{settings.ifscCode}</span></p>
-              <p className="sm:col-span-2">UPI ID: <span className="font-mono-num text-[#111C1A] font-medium">{settings.upiId}</span></p>
-            </div>
+            {settings.accountNumber || settings.upiId ? (
+              <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[#4A5754]">
+                <p>Bank: <span className="text-[#111C1A] font-medium">{settings.bankName || '—'}</span></p>
+                <p>Beneficiary: <span className="text-[#111C1A] font-medium">{settings.accountName || settings.companyName}</span></p>
+                <p>Account No: <span className="font-mono-num text-[#111C1A] font-medium">{settings.accountNumber || '—'}</span></p>
+                <p>IFSC: <span className="font-mono-num text-[#111C1A] font-medium">{settings.ifscCode || '—'}</span></p>
+                {settings.upiId && (
+                  <p className="sm:col-span-2">UPI ID: <span className="font-mono-num text-[#111C1A] font-medium">{settings.upiId}</span></p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[#4A5754] leading-relaxed">
+                Escrow bank and UPI instructions are provided by the administrator. Please call{' '}
+                <a href={`tel:${(settings.supportPhone || '+919160232405').replace(/[^+\d]/g, '')}`} className="font-mono-num font-semibold text-[#0D6B57] hover:underline">
+                  {settings.supportPhone || '+91 91602 32405'}
+                </a>{' '}
+                to confirm payment details before transferring.
+              </p>
+            )}
           </div>
 
           <div className="grid sm:grid-cols-3 gap-4">

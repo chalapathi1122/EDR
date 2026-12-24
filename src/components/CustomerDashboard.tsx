@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
   Check,
@@ -44,6 +44,8 @@ import { PurchaseModal } from './PurchaseModal';
 interface CustomerDashboardProps {
   profile: UserProfile;
   settings: ProgramSettings;
+  initialBookingAmount?: number;
+  onClearInitialBookingAmount?: () => void;
   onProfileRefresh: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onBackToHome: () => void;
@@ -54,6 +56,8 @@ type CustomerTab = 'overview' | 'plots' | 'purchases' | 'transactions' | 'referr
 export function CustomerDashboard({
   profile,
   settings,
+  initialBookingAmount,
+  onClearInitialBookingAmount,
   onProfileRefresh,
   onSignOut,
   onBackToHome,
@@ -66,10 +70,29 @@ export function CustomerDashboard({
   const [loading, setLoading] = useState(true);
 
   const [bookingPlot, setBookingPlot] = useState<Plot | null | undefined>(undefined); // undefined=closed, null=custom
+  const [bookingPrefillAmount, setBookingPrefillAmount] = useState<number | undefined>(initialBookingAmount);
   const [schedulePurchase, setSchedulePurchase] = useState<Purchase | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof initialBookingAmount === 'number' && Number.isFinite(initialBookingAmount) && initialBookingAmount > 0) {
+      setBookingPrefillAmount(initialBookingAmount);
+      setBookingPlot(null);
+      onClearInitialBookingAmount?.();
+    }
+  }, [initialBookingAmount, onClearInitialBookingAmount]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Profile form
   const [pName, setPName] = useState(profile.fullName);
@@ -83,6 +106,7 @@ export function CustomerDashboard({
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setErrorBanner(null);
     try {
       const [pl, pu, tx, rf] = await Promise.all([
         fetchPlots(),
@@ -94,6 +118,8 @@ export function CustomerDashboard({
       setPurchases(pu);
       setTransactions(tx);
       setReferrals(rf);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to load your portfolio right now.');
     } finally {
       setLoading(false);
     }
@@ -105,14 +131,16 @@ export function CustomerDashboard({
 
   const showNotice = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
   };
 
   const copyText = async (value: string, key: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // ignore clipboard errors
     }
@@ -133,6 +161,7 @@ export function CustomerDashboard({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
+    setErrorBanner(null);
     try {
       await updateOwnProfile(profile.uid, {
         fullName: pName,
@@ -145,6 +174,8 @@ export function CustomerDashboard({
       });
       await onProfileRefresh();
       showNotice('Profile & payout bank details updated.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to save profile details.');
     } finally {
       setSavingProfile(false);
     }
@@ -213,6 +244,11 @@ export function CustomerDashboard({
             {toast}
           </div>
         )}
+        {errorBanner && (
+          <div className="mx-5 lg:mx-8 mt-4 p-3.5 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#B91C1C]">
+            {errorBanner}
+          </div>
+        )}
 
         <main className="p-5 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
           {loading ? (
@@ -226,7 +262,7 @@ export function CustomerDashboard({
                   </p>
                   <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white">Welcome, {profile.fullName}</h1>
                   <p className="text-xs text-[#CFE0DC] mt-1.5">
-                    {profile.email} · Track your plots, 25-month cashback schedule, transactions, and {settings.referralL1Rate}% referral rewards.
+                    {profile.email} · Track your plots, {settings.coolingMonths + settings.payoutMonths}-month cashback schedule, transactions, and {settings.referralL1Rate}% referral rewards.
                   </p>
                 </div>
               </div>
@@ -291,7 +327,7 @@ export function CustomerDashboard({
                 {purchases.length === 0 ? (
                   <div className="bg-white border border-[#E2E6E4] p-10 text-center">
                     <p className="text-sm text-[#4A5754] mb-4">
-                      You have not purchased a plot yet. Choose an approved plot from ₹1 L to ₹10 Cr to start your 24-month return plan.
+                      You have not purchased a plot yet. Choose an approved plot from {formatINRCompact(settings.minInvestment)} to {formatINRCompact(settings.maxInvestment)} to start your {settings.payoutMonths}-month return plan.
                     </p>
                     <button
                       type="button"
@@ -334,7 +370,7 @@ export function CustomerDashboard({
                                 onClick={() => setSchedulePurchase(pu)}
                                 className="text-xs font-medium text-[#0F5C4D] hover:underline cursor-pointer"
                               >
-                                View 25-Mo
+                                View {pu.coolingMonths + pu.payoutMonths}-Mo
                               </button>
                             </td>
                           </tr>
@@ -407,7 +443,7 @@ export function CustomerDashboard({
                             <span className="font-mono-num font-semibold text-[#111C1A]">{formatINR(plot.price)}</span>
                           </div>
                           <div className="flex justify-between text-xs">
-                            <span className="text-[#4A5754]">Monthly Return (×24)</span>
+                            <span className="text-[#4A5754]">Monthly Return (×{plot.payoutMonths})</span>
                             <span className="font-mono-num font-semibold text-[#0F5C4D]">{formatINR(plot.monthlyPayout)}/mo</span>
                           </div>
                           <button
@@ -466,7 +502,7 @@ export function CustomerDashboard({
                               onClick={() => setSchedulePurchase(pu)}
                               className="text-xs font-medium text-[#0F5C4D] hover:underline cursor-pointer"
                             >
-                              25-Mo Schedule
+                              {pu.coolingMonths + pu.payoutMonths}-Mo Schedule
                             </button>
                           </td>
                         </tr>
@@ -611,7 +647,7 @@ export function CustomerDashboard({
             <form onSubmit={handleSaveProfile} className="max-w-2xl edr-surface rounded-2xl p-7 space-y-5">
               <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Profile &amp; Payout Bank Details</h2>
               <p className="text-xs text-[#4A5754]">
-                Monthly 24-month returns and referral bonuses are transferred to the account below.
+                Monthly {settings.payoutMonths}-month returns and referral bonuses are transferred to the account below.
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
@@ -659,10 +695,15 @@ export function CustomerDashboard({
         <PurchaseModal
           customer={profile}
           plot={bookingPlot}
+          prefillAmount={bookingPrefillAmount}
           settings={settings}
-          onClose={() => setBookingPlot(undefined)}
+          onClose={() => {
+            setBookingPlot(undefined);
+            setBookingPrefillAmount(undefined);
+          }}
           onSuccess={() => {
             setBookingPlot(undefined);
+            setBookingPrefillAmount(undefined);
             showNotice('Plot purchase request submitted for Admin verification.');
             void loadData();
           }}

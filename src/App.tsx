@@ -15,16 +15,19 @@ function AppShell() {
     firebaseUser,
     profile,
     settings,
+    siteContent,
     authReady,
     loadingProfile,
     signOutUser,
     refreshProfile,
     refreshSettings,
+    refreshSiteContent,
   } = useAuth();
 
   const [view, setView] = useState<ViewMode>('landing');
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [capturedRefCode, setCapturedRefCode] = useState<string | undefined>(undefined);
+  const [prefillAmount, setPrefillAmount] = useState<number | undefined>(undefined);
 
   // Capture ?ref=CODE query param for automatic referral onboarding
   useEffect(() => {
@@ -47,10 +50,45 @@ function AppShell() {
 
   if (!authReady || loadingProfile) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-6">
         <div className="text-center">
-          <p className="font-display text-2xl font-semibold text-[#0F1B1A] mb-2">EDR GROUPS PVT LTD</p>
-          <p className="text-xs text-[#4A5754]">Loading workspace...</p>
+          <p className="font-display text-2xl font-semibold text-[#0F2438] mb-2">EDR GROUPS PVT LTD</p>
+          <p className="text-xs text-[#4E5E6E]">Loading workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (profile?.status === 'suspended' && (view === 'dashboard' || view === 'auth')) {
+    return (
+      <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-[#FECACA] rounded-2xl p-8 text-center shadow-sm space-y-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#B91C1C]">Account Restricted</p>
+          <h1 className="font-display text-2xl font-bold text-[#0F2438]">Access temporarily suspended</h1>
+          <p className="text-sm text-[#4E5E6E] leading-relaxed">
+            Your EDR GROUPS PVT LTD account has been suspended by an administrator. Please contact support at{' '}
+            <a href="tel:+919160232405" className="font-semibold text-[#0D6B57] hover:underline">+91 91602 32405</a>{' '}
+            for assistance.
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setView('landing')}
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-[#D4DEE6] text-[#0F2438] hover:bg-[#F4F6F8] cursor-pointer"
+            >
+              Back to Home
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await signOutUser();
+                setView('landing');
+              }}
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#B91C1C] hover:bg-[#991B1B] text-white cursor-pointer"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -73,9 +111,12 @@ function AppShell() {
         <AdminDashboard
           profile={profile}
           settings={settings}
+          siteContent={siteContent}
           onSettingsRefresh={refreshSettings}
+          onSiteContentRefresh={refreshSiteContent}
           onSignOut={async () => {
             await signOutUser();
+            setPrefillAmount(undefined);
             setView('landing');
           }}
           onBackToHome={() => setView('landing')}
@@ -90,6 +131,7 @@ function AppShell() {
           onProfileRefresh={refreshProfile}
           onSignOut={async () => {
             await signOutUser();
+            setPrefillAmount(undefined);
             setView('landing');
           }}
           onBackToHome={() => setView('landing')}
@@ -100,9 +142,12 @@ function AppShell() {
       <CustomerDashboard
         profile={profile}
         settings={settings}
+        initialBookingAmount={prefillAmount}
+        onClearInitialBookingAmount={() => setPrefillAmount(undefined)}
         onProfileRefresh={refreshProfile}
         onSignOut={async () => {
           await signOutUser();
+          setPrefillAmount(undefined);
           setView('landing');
         }}
         onBackToHome={() => setView('landing')}
@@ -113,12 +158,21 @@ function AppShell() {
   return (
     <LandingPage
       settings={settings}
+      siteContent={siteContent}
       profile={profile}
-      onOpenAuth={(mode = 'login') => {
+      onOpenAuth={(mode = 'login', amount) => {
+        if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+          setPrefillAmount(amount);
+        }
         setAuthMode(mode);
         setView('auth');
       }}
-      onOpenDashboard={() => setView('dashboard')}
+      onOpenDashboard={(amount) => {
+        if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+          setPrefillAmount(amount);
+        }
+        setView('dashboard');
+      }}
     />
   );
 }

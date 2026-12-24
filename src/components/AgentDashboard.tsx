@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   Check,
@@ -64,7 +64,17 @@ export function AgentDashboard({
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Quick commission estimator
   const [estAmount, setEstAmount] = useState(2400000);
@@ -90,6 +100,7 @@ export function AgentDashboard({
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setErrorBanner(null);
     try {
       const [pu, co, rf, lds, pl] = await Promise.all([
         fetchPurchases(profile),
@@ -103,6 +114,8 @@ export function AgentDashboard({
       setReferrals(rf);
       setLeads(lds);
       setPlots(pl);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to load agent workspace data.');
     } finally {
       setLoading(false);
     }
@@ -114,14 +127,16 @@ export function AgentDashboard({
 
   const showNotice = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
   };
 
   const copyText = async (value: string, key: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 2000);
     } catch {
       // ignore
     }
@@ -144,6 +159,7 @@ export function AgentDashboard({
   const handleLogLead = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingLead(true);
+    setErrorBanner(null);
     try {
       await submitInquiry({
         name: leadName,
@@ -162,6 +178,8 @@ export function AgentDashboard({
       setLeadNotes('');
       showNotice('Client lead logged and assigned to your Agent ID.');
       await loadData();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to log client lead.');
     } finally {
       setSavingLead(false);
     }
@@ -170,6 +188,7 @@ export function AgentDashboard({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
+    setErrorBanner(null);
     try {
       await updateOwnProfile(profile.uid, {
         fullName: pName,
@@ -182,6 +201,8 @@ export function AgentDashboard({
       });
       await onProfileRefresh();
       showNotice('Agent profile & payout account saved.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to save agent profile.');
     } finally {
       setSavingProfile(false);
     }
@@ -252,6 +273,11 @@ export function AgentDashboard({
         {toast && (
           <div className="mx-5 lg:mx-8 mt-4 p-3.5 rounded-xl bg-[#E9F4F1] border border-[#0D6B57]/25 text-xs font-medium text-[#0D6B57]">
             {toast}
+          </div>
+        )}
+        {errorBanner && (
+          <div className="mx-5 lg:mx-8 mt-4 p-3.5 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#B91C1C]">
+            {errorBanner}
           </div>
         )}
 

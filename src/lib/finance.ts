@@ -12,11 +12,11 @@ export const DEFAULT_PROGRAM_SETTINGS: Omit<ProgramSettings, 'updatedAt'> = {
   platinumCommissionRate: 7,
   referralL1Rate: 2,
   referralL2Rate: 0.5,
-  bankName: 'HDFC Bank Ltd.',
+  bankName: '',
   accountName: 'EDR GROUPS PVT LTD',
-  accountNumber: '50200084192840',
-  ifscCode: 'HDFC0001248',
-  upiId: 'edrgroups.escrow@hdfcbank',
+  accountNumber: '',
+  ifscCode: '',
+  upiId: '',
   supportPhone: '+91 91602 32405',
   supportEmail: 'desk@edrgroups.in',
 };
@@ -80,20 +80,23 @@ export function getCashbackBreakdown(
   totalReturnPercent = 100,
   referralRatePercent = 2
 ): CashbackBreakdown {
-  const safePrincipal = Math.max(0, Math.round(principal * 100) / 100);
-  const totalCents = Math.round(safePrincipal * (totalReturnPercent / 100) * 100);
-  const monthlyCents = Math.round(totalCents / payoutMonths);
-  const finalCents = totalCents - monthlyCents * (payoutMonths - 1);
+  const safeCooling = Math.max(0, Math.min(12, Math.round(Number.isFinite(coolingMonths) ? coolingMonths : 1)));
+  const safePayoutMonths = Math.max(1, Math.min(60, Math.round(Number.isFinite(payoutMonths) ? payoutMonths : 24)));
+  const safeReturnPct = Math.max(0, Math.min(500, Number.isFinite(totalReturnPercent) ? totalReturnPercent : 100));
+  const safePrincipal = Number.isFinite(principal) ? Math.max(0, Math.round(principal * 100) / 100) : 0;
+  const totalCents = Math.round(safePrincipal * (safeReturnPct / 100) * 100);
+  const monthlyCents = Math.round(totalCents / safePayoutMonths);
+  const finalCents = totalCents - monthlyCents * (safePayoutMonths - 1);
 
   return {
     principal: safePrincipal,
-    coolingMonths,
-    payoutMonths,
-    totalMonths: coolingMonths + payoutMonths,
+    coolingMonths: safeCooling,
+    payoutMonths: safePayoutMonths,
+    totalMonths: safeCooling + safePayoutMonths,
     monthlyCashback: monthlyCents / 100,
     finalCashback: finalCents / 100,
     totalCashback: totalCents / 100,
-    monthlyPercentApprox: Number(((totalReturnPercent / payoutMonths)).toFixed(2)),
+    monthlyPercentApprox: Number((safeReturnPct / safePayoutMonths).toFixed(2)),
     referralBonus2Pct: Math.round(safePrincipal * (referralRatePercent / 100) * 100) / 100,
     hasAdjustment: finalCents !== monthlyCents,
   };

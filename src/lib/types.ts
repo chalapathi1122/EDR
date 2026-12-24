@@ -30,7 +30,39 @@ export const VALIDATION_LIMITS = {
   notesMax: 500,
   messageMax: 800,
   descriptionMax: 600,
+  urlMax: 500,
 } as const;
+
+export function isSafeImageUrl(url?: string | null): boolean {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > VALIDATION_LIMITS.urlMax) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export interface SiteProjectOverride {
+  imageUrl?: string;
+  name?: string;
+  location?: string;
+  pricePerSqFtRange?: string;
+  description?: string;
+}
+
+export interface SiteContent {
+  heroImageUrl?: string;
+  buySellImageUrl?: string;
+  clubhouseImageUrl?: string;
+  siteVisitImageUrl?: string;
+  clearTitleImageUrl?: string;
+  projectOverrides?: Record<string, SiteProjectOverride>;
+  updatedAt?: Timestamp;
+}
 
 export interface ProgramSettings {
   companyName: string;

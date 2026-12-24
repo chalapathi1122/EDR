@@ -2,13 +2,14 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
 import { DEFAULT_PROGRAM_SETTINGS } from './finance';
-import { fetchProgramSettings, fetchUserProfile } from './firestoreService';
-import type { ProgramSettings, UserProfile } from './types';
+import { fetchProgramSettings, fetchSiteContent, fetchUserProfile } from './firestoreService';
+import type { ProgramSettings, SiteContent, UserProfile } from './types';
 
 interface AuthContextValue {
   firebaseUser: User | null;
   profile: UserProfile | null;
   settings: ProgramSettings;
+  siteContent: SiteContent;
   authReady: boolean;
   loadingProfile: boolean;
   authError: string | null;
@@ -16,6 +17,7 @@ interface AuthContextValue {
   signOutUser: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
+  refreshSiteContent: () => Promise<void>;
   setProfileDirect: (p: UserProfile) => void;
 }
 
@@ -25,13 +27,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<ProgramSettings>(DEFAULT_PROGRAM_SETTINGS as ProgramSettings);
+  const [siteContent, setSiteContent] = useState<SiteContent>({});
   const [authReady, setAuthReady] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const refreshSettings = useCallback(async () => {
-    const next = await fetchProgramSettings();
+  const refreshSettings = useCallback(async (signedIn?: boolean) => {
+    const isAuth = typeof signedIn === 'boolean' ? signedIn : Boolean(auth.currentUser);
+    const next = await fetchProgramSettings(isAuth);
     setSettings(next);
+  }, []);
+
+  const refreshSiteContent = useCallback(async () => {
+    const next = await fetchSiteContent();
+    setSiteContent(next);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -52,13 +61,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshSettings();
+    void refreshSettings(false);
+    void refreshSiteContent();
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
         setLoadingProfile(true);
         try {
-          const p = await fetchUserProfile(user.uid);
+          const [p] = await Promise.all([
+            fetchUserProfile(user.uid),
+            refreshSettings(true),
+          ]);
           setProfile(p);
         } catch (err) {
           console.error('Failed to load profile on auth change:', err);
@@ -69,12 +82,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setProfile(null);
+        void refreshSettings(false);
         setLoadingProfile(false);
         setAuthReady(true);
       }
     });
     return unsub;
-  }, [refreshSettings]);
+  }, [refreshSettings, refreshSiteContent]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -100,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         firebaseUser,
         profile,
         settings,
+        siteContent,
         authReady,
         loadingProfile,
         authError,
@@ -107,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOutUser,
         refreshProfile,
         refreshSettings,
+        refreshSiteContent,
         setProfileDirect: setProfile,
       }}
     >

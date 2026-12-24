@@ -168,7 +168,9 @@ export function PayoutScheduleModal({
 
         <div className="overflow-auto flex-1">
           {loading ? (
-            <div className="p-10 text-center text-sm text-[#4A5754]">Loading 25-month payout schedule...</div>
+            <div className="p-10 text-center text-sm text-[#4A5754]">
+              Loading {purchase.coolingMonths + purchase.payoutMonths}-month payout schedule...
+            </div>
           ) : installments.length === 0 ? (
             <div className="p-10 text-center text-sm text-[#4A5754]">
               {purchase.status === 'pending'

@@ -1,6 +1,7 @@
 import { Building2, Coins, Gem, HardHat, TrendingUp } from 'lucide-react';
 import { EdrLogo } from './EdrLogo';
 import { ScrollReveal } from './ScrollReveal';
+import { Tilt3DCard } from './Tilt3DCard';
 
 const DIVISIONS = [
   {
@@ -44,22 +45,22 @@ export function BrandIdentitySection() {
   return (
     <section
       id="foundation"
-      className="relative py-20 lg:py-24 bg-[#F4F6F8] edr-dot-grid border-t border-[#D4DEE6] overflow-hidden"
+      className="relative pt-10 pb-14 lg:pt-12 lg:pb-16 bg-[#F4F6F8] edr-dot-grid border-t border-[#D4DEE6] overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-6">
         <ScrollReveal variant="mask-rise">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 mb-8">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0D6B57] mb-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0D6B57] mb-1.5">
                 Our Business Divisions
               </p>
-              <h2 className="font-display text-3xl lg:text-5xl font-bold tracking-tight text-[#0F2438] text-balance">
+              <h2 className="font-display text-3xl lg:text-[2.75rem] font-bold tracking-tight text-[#0F2438] text-balance leading-tight">
                 Five wealth pillars under one trusted group
               </h2>
             </div>
 
             <div className="flex items-center gap-4 shrink-0">
-              <EdrLogo variant="light" showWordmark={false} markOnlySize={64} />
+              <EdrLogo variant="light" showWordmark={false} markOnlySize={68} />
               <p className="text-sm text-[#4E5E6E] max-w-xs leading-relaxed">
                 Real assets, precious metals, and global markets unified under{' '}
                 <strong className="text-[#0F2438]">EDR GROUPS PVT LTD</strong>.
@@ -72,22 +73,24 @@ export function BrandIdentitySection() {
           {DIVISIONS.map((div, idx) => {
             const Icon = div.icon;
             return (
-              <ScrollReveal key={div.name} variant="zoom-pop" delay={idx * 70}>
-                <div
-                  className={`group edr-card-zoom edr-glass-light h-full rounded-2xl border-2 ${div.border} p-6`}
-                >
+              <ScrollReveal key={div.name} variant="zoom-pop" delay={idx * 65} className="h-full">
+                <Tilt3DCard maxTilt={7} glare="gold" className="h-full rounded-2xl">
                   <div
-                    className={`w-10 h-10 rounded-xl ${div.swatch} text-white flex items-center justify-center mb-4 edr-icon-pop shadow-sm`}
+                    className={`group edr-card-zoom edr-glass-light h-full rounded-2xl border-2 ${div.border} p-6`}
                   >
-                    <Icon className="w-5 h-5" />
+                    <div
+                      className={`w-10 h-10 rounded-xl ${div.swatch} text-white flex items-center justify-center mb-4 edr-icon-pop shadow-sm`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-[#0F2438] mb-1.5">
+                      {div.name}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#4E5E6E] leading-relaxed">
+                      {div.desc}
+                    </p>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[#0F1D1B] mb-1.5">
-                    {div.name}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#51615D] leading-relaxed">
-                    {div.desc}
-                  </p>
-                </div>
+                </Tilt3DCard>
               </ScrollReveal>
             );
           })}

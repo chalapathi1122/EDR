@@ -20,14 +20,14 @@ export function EdrLogo({
   markOnlySize,
 }: EdrLogoProps) {
   const isDark = variant === 'dark';
-  const size = markOnlySize ?? (compact ? 38 : 48);
+  const size = markOnlySize ?? (compact ? 42 : 54);
 
   const emblem = (
     <span
-      className={`inline-flex items-center justify-center rounded-full shrink-0 transition-transform duration-300 group-hover:scale-108 ${
+      className={`inline-flex items-center justify-center rounded-full shrink-0 transition-transform duration-300 group-hover:scale-105 ${
         isDark
-          ? 'bg-gradient-to-br from-white via-[#F5F7FA] to-[#E2E8F0] ring-1 ring-[#DFB457]/60 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.6)] p-[3px]'
-          : 'drop-shadow-[0_4px_10px_rgba(15,36,56,0.2)]'
+          ? 'bg-gradient-to-br from-white via-[#F8FAFC] to-[#E2E8F0] ring-1 ring-[#DFB457]/65 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.6)] p-[3px]'
+          : 'bg-white ring-1 ring-[#CFD8E2] shadow-[0_4px_14px_-4px_rgba(15,36,56,0.22)] p-[2.5px]'
       }`}
       style={{ width: size, height: size }}
     >

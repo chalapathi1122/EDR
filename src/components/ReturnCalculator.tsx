@@ -32,15 +32,11 @@ const CASHBACK_TIERS: CashbackTierRow[] = [
   { amount: 10000, label: '₹10 Thousand' },
   { amount: 50000, label: '₹50 Thousand' },
   { amount: 100000, label: '₹1 Lakh', popular: true },
-  { amount: 200000, label: '₹2 Lakh' },
   { amount: 500000, label: '₹5 Lakh' },
   { amount: 1000000, label: '₹10 Lakh', popular: true },
-  { amount: 1500000, label: '₹15 Lakh' },
   { amount: 2000000, label: '₹20 Lakh' },
   { amount: 5000000, label: '₹50 Lakh' },
-  { amount: 7500000, label: '₹75 Lakh' },
   { amount: 10000000, label: '₹1 Crore' },
-  { amount: 20000000, label: '₹2 Crore' },
   { amount: 50000000, label: '₹5 Crore' },
   { amount: 100000000, label: '₹10 Crore' },
 ];
@@ -72,25 +68,39 @@ function formatReadableWords(amount: number): string {
 }
 
 export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorProps) {
+  const safeMin = Math.max(1000, Number.isFinite(settings.minInvestment) ? settings.minInvestment : 10000);
+  const safeMax = Math.max(safeMin + 1000, Number.isFinite(settings.maxInvestment) ? settings.maxInvestment : 100000000);
+  const coolingMonths = Math.max(0, Math.round(Number.isFinite(settings.coolingMonths) ? settings.coolingMonths : 1));
+  const payoutMonths = Math.max(1, Math.round(Number.isFinite(settings.payoutMonths) ? settings.payoutMonths : 24));
+  const totalMonths = coolingMonths + payoutMonths;
+
   const [filter, setFilter] = useState<AmountFilter>('all');
-  const [selectedAmount, setSelectedAmount] = useState<number>(1000000);
+  const [selectedAmount, setSelectedAmount] = useState<number>(Math.min(safeMax, Math.max(safeMin, 1000000)));
+  const [amountInputDraft, setAmountInputDraft] = useState<string>(String(Math.min(safeMax, Math.max(safeMin, 1000000))));
+  const [isEditingInput, setIsEditingInput] = useState(false);
   const [detailAmount, setDetailAmount] = useState<number | null>(null);
 
   const clampedAmount = Math.min(
-    100000000,
-    Math.max(10000, Number.isFinite(selectedAmount) ? selectedAmount : 1000000)
+    safeMax,
+    Math.max(safeMin, Number.isFinite(selectedAmount) ? selectedAmount : Math.min(safeMax, 1000000))
   );
+
+  const applyAmount = (val: number) => {
+    const next = Math.min(safeMax, Math.max(safeMin, Math.round(val)));
+    setSelectedAmount(next);
+    setAmountInputDraft(String(next));
+  };
 
   const breakdown = useMemo(
     () =>
       getCashbackBreakdown(
         clampedAmount,
-        settings.coolingMonths,
-        settings.payoutMonths,
+        coolingMonths,
+        payoutMonths,
         settings.totalReturnPercent,
         settings.referralL1Rate
       ),
-    [clampedAmount, settings]
+    [clampedAmount, coolingMonths, payoutMonths, settings.totalReturnPercent, settings.referralL1Rate]
   );
 
   const detailSchedule = useMemo(
@@ -98,12 +108,12 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
       detailAmount
         ? buildReturnSchedule(
             detailAmount,
-            settings.coolingMonths,
-            settings.payoutMonths,
+            coolingMonths,
+            payoutMonths,
             settings.totalReturnPercent
           )
         : [],
-    [detailAmount, settings]
+    [detailAmount, coolingMonths, payoutMonths, settings.totalReturnPercent]
   );
 
   const counts = useMemo(() => {
@@ -123,9 +133,9 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
     return CASHBACK_TIERS;
   }, [filter]);
 
-  const minLog = Math.log10(10000);
-  const maxLog = Math.log10(100000000);
-  const sliderPos = ((Math.log10(clampedAmount) - minLog) / (maxLog - minLog)) * 100;
+  const minLog = Math.log10(safeMin);
+  const maxLog = Math.log10(safeMax);
+  const sliderPos = maxLog > minLog ? ((Math.log10(clampedAmount) - minLog) / (maxLog - minLog)) * 100 : 0;
 
   const handleSlider = (pos: number) => {
     const raw = Math.pow(10, minLog + (pos / 100) * (maxLog - minLog));
@@ -133,7 +143,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
     if (raw >= 10000000) rounded = Math.round(raw / 500000) * 500000;
     else if (raw >= 100000) rounded = Math.round(raw / 25000) * 25000;
     else rounded = Math.round(raw / 5000) * 5000;
-    setSelectedAmount(Math.min(100000000, Math.max(10000, rounded)));
+    applyAmount(rounded);
   };
 
   return (
@@ -202,13 +212,13 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[#0E6245]">
-                Step 3 · Months 2–25
+                Step 3 · Months {coolingMonths + 1}–{totalMonths}
               </p>
               <p className="text-sm font-bold text-[#0A422E] mt-0.5">
-                {settings.payoutMonths} Monthly Payouts
+                {payoutMonths} Monthly Payouts
               </p>
               <p className="text-xs text-[#2E624D] mt-1 leading-relaxed">
-                ~{breakdown.monthlyPercentApprox.toFixed(2)}% paid monthly until 100% is settled.
+                ~{breakdown.monthlyPercentApprox.toFixed(2)}% paid monthly until {settings.totalReturnPercent}% is settled.
               </p>
             </div>
           </div>
@@ -237,13 +247,30 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                   <input
                     id="custom-cashback-amt"
                     type="number"
-                    min={10000}
-                    max={100000000}
+                    min={safeMin}
+                    max={safeMax}
                     step={10000}
-                    value={clampedAmount}
+                    value={isEditingInput ? amountInputDraft : clampedAmount}
+                    onFocus={() => {
+                      setIsEditingInput(true);
+                      setAmountInputDraft(String(clampedAmount));
+                    }}
                     onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (Number.isFinite(val)) setSelectedAmount(val);
+                      const raw = e.target.value;
+                      setAmountInputDraft(raw);
+                      const val = Number(raw);
+                      if (raw !== '' && Number.isFinite(val) && val >= safeMin && val <= safeMax) {
+                        setSelectedAmount(Math.round(val));
+                      }
+                    }}
+                    onBlur={() => {
+                      setIsEditingInput(false);
+                      const val = Number(amountInputDraft);
+                      if (Number.isFinite(val) && amountInputDraft.trim() !== '') {
+                        applyAmount(val);
+                      } else {
+                        setAmountInputDraft(String(clampedAmount));
+                      }
                     }}
                     className="font-mono-num text-2xl font-bold text-[#12232B] w-44 text-right bg-transparent focus:outline-none"
                   />
@@ -258,7 +285,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                     <button
                       key={preset.amount}
                       type="button"
-                      onClick={() => setSelectedAmount(preset.amount)}
+                      onClick={() => applyAmount(preset.amount)}
                       className={`px-3.5 py-2 text-xs font-mono-num font-semibold rounded-lg border transition-all cursor-pointer ${
                         active
                           ? 'bg-[#0E6245] border-[#0E6245] text-white shadow-sm'
@@ -293,37 +320,39 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
               </div>
             </div>
 
-            {/* Easy Visual 25-Month Payout Bar */}
+            {/* Easy Visual Payout Bar */}
             <div className="rounded-xl bg-[#FAF9F6] border border-[#E3DFD7] p-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[#12232B]">
-                  Visual 25-month payout timeline
+                  Visual {totalMonths}-month payout timeline
                 </span>
                 <span className="font-mono-num text-[#536266]">
-                  1 + {settings.payoutMonths} = {breakdown.totalMonths} months
+                  {coolingMonths} + {payoutMonths} = {totalMonths} months
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 h-3.5 rounded-full overflow-hidden">
+                {coolingMonths > 0 && (
+                  <div
+                    className="h-full bg-[#C99B3B] rounded-l-full"
+                    style={{ width: `${Math.max(8, Math.round((coolingMonths / totalMonths) * 100))}%` }}
+                    title={`Month${coolingMonths > 1 ? `s 1–${coolingMonths}` : ' 1'}: Cooling Period (₹0)`}
+                  />
+                )}
                 <div
-                  className="h-full bg-[#C99B3B] rounded-l-full"
-                  style={{ width: '9%' }}
-                  title="Month 1: Cooling Period (₹0)"
-                />
-                <div
-                  className="h-full bg-[#0E6245] flex-1 rounded-r-full"
-                  title={`Months 2–25: ${settings.payoutMonths} monthly cashback payments totaling 100%`}
+                  className={`h-full bg-[#0E6245] flex-1 ${coolingMonths > 0 ? 'rounded-r-full' : 'rounded-full'}`}
+                  title={`Months ${coolingMonths + 1}–${totalMonths}: ${payoutMonths} monthly cashback payments`}
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#536266]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#C99B3B]" />
-                  Month 1: Cooling (₹0)
+                  {coolingMonths > 0 ? `Month${coolingMonths > 1 ? `s 1–${coolingMonths}` : ' 1'}: Cooling (₹0)` : 'No cooling period'}
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#0E6245]">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#0E6245]" />
-                  Months 2–25: {settings.payoutMonths} payouts (~
+                  Months {coolingMonths + 1}–{totalMonths}: {payoutMonths} payouts (~
                   {breakdown.monthlyPercentApprox.toFixed(2)}%/mo)
                 </span>
               </div>
@@ -351,7 +380,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
               <div className="rounded-xl bg-white/[0.06] border border-white/10 divide-y divide-white/10 text-sm">
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-[#D1DFE3]">Final (25th) month payout</p>
+                    <p className="text-xs text-[#D1DFE3]">Final ({totalMonths}th) month payout</p>
                     <p className="text-[11px] text-[#95ABB2]">Adjusted to settle exact total</p>
                   </div>
                   <p className="font-mono-num font-semibold text-white">
@@ -359,7 +388,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                   </p>
                 </div>
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
-                  <p className="text-xs text-[#D1DFE3]">Total returned (100%)</p>
+                  <p className="text-xs text-[#D1DFE3]">Total returned ({settings.totalReturnPercent}%)</p>
                   <p className="font-mono-num font-bold text-[#74D9B0]">
                     {formatINR(breakdown.totalCashback, true)}
                   </p>
@@ -399,7 +428,7 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                 onClick={() => setDetailAmount(clampedAmount)}
                 className="w-full py-2.5 rounded-xl text-xs font-medium text-[#D1DFE3] hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 transition-colors cursor-pointer"
               >
-                View full 25-month payout schedule
+                View full {totalMonths}-month payout schedule
               </button>
             </div>
           </div>
@@ -592,28 +621,28 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
         <div className="mt-5 rounded-xl bg-gradient-to-r from-[#F6F4EE] to-[#F2F6F4] border border-[#D8D3C6] border-l-4 border-l-[#C9A852] px-4 py-3.5 flex items-start gap-3 text-xs text-[#4A595E] leading-relaxed">
           <Info className="w-4 h-4 text-[#9E7B2B] shrink-0 mt-0.5" />
           <p>
-            <strong className="text-[#132B42]">Offer note:</strong> This 100% monthly cashback plan
-            (1 cooling month + 24 monthly payouts) is available on eligible plot purchases during the
+            <strong className="text-[#132B42]">Offer note:</strong> This {settings.totalReturnPercent}% monthly cashback plan
+            ({coolingMonths} cooling month{coolingMonths === 1 ? '' : 's'} + {payoutMonths} monthly payouts) is available on eligible plot purchases during the
             current limited-time offer window. Future seasons or projects may offer different
-            promotional terms. The 25th month payout is adjusted by paise so your total returned
-            equals the exact purchase amount.
+            promotional terms. The {totalMonths}th month payout is adjusted by paise so your total returned
+            equals the exact scheduled amount.
           </p>
         </div>
       </div>
 
-      {/* 25-Month Schedule Detail Modal */}
+      {/* Payout Schedule Detail Modal */}
       {detailAmount !== null && (
         <div
           className="fixed inset-0 z-50 bg-[#0B171D]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
-          aria-label="25-month payout schedule"
+          aria-label={`${totalMonths}-month payout schedule`}
         >
           <div className="bg-white border border-[#E3DFD7] rounded-2xl max-w-3xl w-full my-8 max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="px-6 py-5 bg-gradient-to-r from-[#0F2438] via-[#132B42] to-[#0D5244] border-b-2 border-[#C9A24B] text-white flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs text-[#E5C16E] font-semibold mb-1">
-                  25-Month Payout Schedule
+                  {totalMonths}-Month Payout Schedule
                 </p>
                 <h3 className="font-display text-2xl font-bold text-white">
                   {formatINR(detailAmount, true)}{' '}

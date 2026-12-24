@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Building2,
@@ -31,7 +31,7 @@ import {
 } from '../lib/catalog';
 import { formatINRCompact } from '../lib/finance';
 import { fetchPlots, submitInquiry } from '../lib/firestoreService';
-import type { Plot, ProgramSettings, UserProfile } from '../lib/types';
+import { isSafeImageUrl, type Plot, type ProgramSettings, type SiteContent, type UserProfile } from '../lib/types';
 import { BrandIdentitySection } from './BrandIdentitySection';
 import { EdrLogo } from './EdrLogo';
 import { EdrStoryVideo } from './EdrStoryVideo';
@@ -44,17 +44,57 @@ import { Tilt3DCard } from './Tilt3DCard';
 
 interface LandingPageProps {
   settings: ProgramSettings;
+  siteContent?: SiteContent;
   profile: UserProfile | null;
   onOpenAuth: (mode?: 'login' | 'signup', prefillAmount?: number) => void;
-  onOpenDashboard: () => void;
+  onOpenDashboard: (prefillAmount?: number) => void;
 }
 
 export function LandingPage({
   settings,
+  siteContent,
   profile,
   onOpenAuth,
   onOpenDashboard,
 }: LandingPageProps) {
+  const heroImage =
+    siteContent?.heroImageUrl && isSafeImageUrl(siteContent.heroImageUrl)
+      ? siteContent.heroImageUrl
+      : ESTATE_IMAGES.hero;
+  const buySellImage =
+    siteContent?.buySellImageUrl && isSafeImageUrl(siteContent.buySellImageUrl)
+      ? siteContent.buySellImageUrl
+      : ESTATE_IMAGES.buy_sell_handover;
+  const clubhouseImage =
+    siteContent?.clubhouseImageUrl && isSafeImageUrl(siteContent.clubhouseImageUrl)
+      ? siteContent.clubhouseImageUrl
+      : ESTATE_IMAGES.clubhouse_lifestyle;
+  const siteVisitImage =
+    siteContent?.siteVisitImageUrl && isSafeImageUrl(siteContent.siteVisitImageUrl)
+      ? siteContent.siteVisitImageUrl
+      : ESTATE_IMAGES.family_site_visit;
+  const clearTitleImage =
+    siteContent?.clearTitleImageUrl && isSafeImageUrl(siteContent.clearTitleImageUrl)
+      ? siteContent.clearTitleImageUrl
+      : ESTATE_IMAGES.clear_title_docs;
+
+  const displayProjects = useMemo<ShowcaseProject[]>(() => {
+    const overrides = siteContent?.projectOverrides;
+    if (!overrides) return SHOWCASE_PROJECTS;
+    return SHOWCASE_PROJECTS.map((proj) => {
+      const ov = overrides[proj.id];
+      if (!ov) return proj;
+      return {
+        ...proj,
+        image: ov.imageUrl && isSafeImageUrl(ov.imageUrl) ? ov.imageUrl : proj.image,
+        name: ov.name || proj.name,
+        location: ov.location || proj.location,
+        pricePerSqFtRange: ov.pricePerSqFtRange || proj.pricePerSqFtRange,
+        description: ov.description || proj.description,
+      };
+    });
+  }, [siteContent]);
+
   const [livePlots, setLivePlots] = useState<Plot[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDetailsProject, setActiveDetailsProject] = useState<ShowcaseProject | null>(null);
@@ -154,9 +194,9 @@ export function LandingPage({
           if (el.scrollLeft >= halfWidth) {
             el.scrollLeft -= halfWidth;
           }
-          const cardSpan = halfWidth / SHOWCASE_PROJECTS.length;
+          const cardSpan = halfWidth / displayProjects.length;
           if (cardSpan > 0) {
-            setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % SHOWCASE_PROJECTS.length);
+            setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % displayProjects.length);
           }
         }
       }
@@ -165,7 +205,7 @@ export function LandingPage({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [isCarouselPaused, isCarouselHovered, isDraggingCarousel, projectsViewMode]);
+  }, [isCarouselPaused, isCarouselHovered, isDraggingCarousel, projectsViewMode, displayProjects.length]);
 
   const handleCarouselPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = carouselRef.current;
@@ -196,9 +236,9 @@ export function LandingPage({
         dragStateRef.current.startScrollLeft += halfWidth;
         el.scrollLeft += halfWidth;
       }
-      const cardSpan = halfWidth / SHOWCASE_PROJECTS.length;
+      const cardSpan = halfWidth / displayProjects.length;
       if (cardSpan > 0) {
-        setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % SHOWCASE_PROJECTS.length);
+        setActiveProjectIdx(Math.floor(el.scrollLeft / cardSpan) % displayProjects.length);
       }
     }
   };
@@ -230,7 +270,7 @@ export function LandingPage({
     const el = carouselRef.current;
     if (!el) return;
     const halfWidth = el.scrollWidth / 2;
-    const cardSpan = halfWidth / SHOWCASE_PROJECTS.length;
+    const cardSpan = halfWidth / displayProjects.length;
     el.scrollTo({ left: idx * cardSpan, behavior: 'smooth' });
     setActiveProjectIdx(idx);
   };
@@ -239,14 +279,14 @@ export function LandingPage({
     const el = carouselRef.current;
     if (!el) return;
     const halfWidth = el.scrollWidth / 2;
-    const cardStep = halfWidth > 0 ? halfWidth / SHOWCASE_PROJECTS.length : 520;
+    const cardStep = halfWidth > 0 ? halfWidth / displayProjects.length : 520;
     if (direction === -1 && el.scrollLeft <= 12 && halfWidth > 0) {
       el.scrollLeft = halfWidth;
     }
     el.scrollBy({ left: direction * cardStep, behavior: 'smooth' });
   };
 
-  const filteredGridProjects = SHOWCASE_PROJECTS.filter((proj) => {
+  const filteredGridProjects = displayProjects.filter((proj) => {
     if (projectApprovalFilter === 'ALL') return true;
     return proj.approval.toUpperCase().includes(projectApprovalFilter);
   });
@@ -480,7 +520,7 @@ export function LandingPage({
             }}
           >
             <img
-              src={ESTATE_IMAGES.hero}
+              src={heroImage}
               alt="EDR GROUPS PVT LTD aerial master-planned gated plotted community at golden hour"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center opacity-42 edr-kenburns"
@@ -756,7 +796,7 @@ export function LandingPage({
               }`}
               aria-label="Auto-scrolling projects gallery — drag, scroll, or click any project"
             >
-              {[...SHOWCASE_PROJECTS, ...SHOWCASE_PROJECTS].map((proj, idx) => (
+              {[...displayProjects, ...displayProjects].map((proj, idx) => (
                 <article
                   key={`${proj.id}-${idx}`}
                   role="button"
@@ -848,7 +888,7 @@ export function LandingPage({
             {/* Project Jump Indicators & View All CTA */}
             <div className="max-w-7xl mx-auto px-6 mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2" role="tablist" aria-label="Jump to project">
-                {SHOWCASE_PROJECTS.map((proj, idx) => (
+                {displayProjects.map((proj, idx) => (
                   <button
                     key={proj.id}
                     type="button"
@@ -1086,80 +1126,86 @@ export function LandingPage({
           {/* 3 Unique Non-Project Editorial Photos */}
           <div className="grid md:grid-cols-3 gap-5 mb-5">
             <ScrollReveal variant="zoom-pop" delay={0} className="h-full">
-              <div className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#C9A24B]/45 hover:border-[#C9A24B] shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]">
-                <img
-                  src={ESTATE_IMAGES.clubhouse_lifestyle}
-                  alt="Gated community clubhouse pavilion and infinity pool at twilight"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F0D284] mb-1.5">
-                    01 · Community Amenities
-                  </p>
-                  <h3 className="font-display text-xl font-bold text-white mb-1.5">
-                    Clubhouses &amp; Evening Lounges
-                  </h3>
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Teak-and-travertine pavilions, pools, walking tracks, and landscaped gardens crafted for families.
-                  </p>
+              <Tilt3DCard maxTilt={6} glare="gold" className="rounded-3xl h-full">
+                <div className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#C9A24B]/45 hover:border-[#C9A24B] shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]">
+                  <img
+                    src={clubhouseImage}
+                    alt="Gated community clubhouse pavilion and infinity pool at twilight"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F0D284] mb-1.5">
+                      01 · Community Amenities
+                    </p>
+                    <h3 className="font-display text-xl font-bold text-white mb-1.5">
+                      Clubhouses &amp; Evening Lounges
+                    </h3>
+                    <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                      Teak-and-travertine pavilions, pools, walking tracks, and landscaped gardens crafted for families.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </Tilt3DCard>
             </ScrollReveal>
 
             <ScrollReveal variant="zoom-pop" delay={80} className="h-full">
-              <a
-                href="#contact"
-                onClick={() => setInquiryType('visit')}
-                className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#0D6B57]/50 hover:border-[#14B88A] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
-              >
-                <img
-                  src={ESTATE_IMAGES.family_site_visit}
-                  alt="Family walking along a tree-lined residential layout during an EDR GROUPS PVT LTD site visit"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover object-top edr-photo-zoom"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6EE7B7] mb-1.5">
-                    02 · Guided Hospitality
-                  </p>
-                  <h3 className="font-display text-xl font-bold text-white mb-1.5">
-                    Free Family &amp; NRI Site Visits
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F0D284]">
-                    Book your visit or video tour
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </a>
+              <Tilt3DCard maxTilt={6} glare="light" className="rounded-3xl h-full">
+                <a
+                  href="#contact"
+                  onClick={() => setInquiryType('visit')}
+                  className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#0D6B57]/50 hover:border-[#14B88A] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
+                >
+                  <img
+                    src={siteVisitImage}
+                    alt="Family walking along a tree-lined residential layout during an EDR GROUPS PVT LTD site visit"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover object-top edr-photo-zoom"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6EE7B7] mb-1.5">
+                      02 · Guided Hospitality
+                    </p>
+                    <h3 className="font-display text-xl font-bold text-white mb-1.5">
+                      Free Family &amp; NRI Site Visits
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F0D284]">
+                      Book your visit or video tour
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </a>
+              </Tilt3DCard>
             </ScrollReveal>
 
             <ScrollReveal variant="zoom-pop" delay={160} className="h-full">
-              <a
-                href="#referral"
-                className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#94A3B8]/45 hover:border-[#CBD5E1] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
-              >
-                <img
-                  src={ESTATE_IMAGES.clear_title_docs}
-                  alt="Clear-title real estate legal review folder, rolled survey drawings, and brass compass"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#CBD5E1] mb-1.5">
-                    03 · Title Verification
-                  </p>
-                  <h3 className="font-display text-xl font-bold text-white mb-1.5">
-                    30-Year EC &amp; Survey Blueprints
-                  </h3>
-                  <p className="text-xs text-[#CBD5E1] leading-relaxed">
-                    Link deeds, encumbrance records, and statutory sanction numbers open for inspection before booking.
-                  </p>
-                </div>
-              </a>
+              <Tilt3DCard maxTilt={6} glare="light" className="rounded-3xl h-full">
+                <a
+                  href="#referral"
+                  className="group edr-card-zoom relative h-full min-h-[290px] rounded-3xl overflow-hidden bg-[#0C1C2C] border-2 border-[#94A3B8]/45 hover:border-[#CBD5E1] block shadow-[0_20px_48px_-22px_rgba(11,23,38,0.45)]"
+                >
+                  <img
+                    src={clearTitleImage}
+                    alt="Clear-title real estate legal review folder, rolled survey drawings, and brass compass"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover edr-photo-zoom"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#071321]/92 via-[#071321]/30 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#CBD5E1] mb-1.5">
+                      03 · Title Verification
+                    </p>
+                    <h3 className="font-display text-xl font-bold text-white mb-1.5">
+                      30-Year EC &amp; Survey Blueprints
+                    </h3>
+                    <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                      Link deeds, encumbrance records, and statutory sanction numbers open for inspection before booking.
+                    </p>
+                  </div>
+                </a>
+              </Tilt3DCard>
             </ScrollReveal>
           </div>
 
@@ -1193,7 +1239,7 @@ export function LandingPage({
         onOpenProjectDetails={(proj) => setActiveDetailsProject(proj)}
         referralRate={settings.referralL1Rate}
         onBookPlotAmount={(amt) => {
-          if (profile) onOpenDashboard();
+          if (profile) onOpenDashboard(amt);
           else onOpenAuth('signup', amt);
         }}
       />
@@ -1204,7 +1250,7 @@ export function LandingPage({
       <ReturnCalculator
         settings={settings}
         onStartBooking={(amt) => {
-          if (profile) onOpenDashboard();
+          if (profile) onOpenDashboard(amt);
           else onOpenAuth('signup', amt);
         }}
       />
@@ -1341,7 +1387,7 @@ export function LandingPage({
       </section>
 
       {/* Buy & Sell Real Estate Desk */}
-      <section id="buy-sell" className="py-20 lg:py-24 bg-[#FAF9F6] edr-arch-grid-light border-t border-[#D6E0DC] overflow-hidden">
+      <section id="buy-sell" className="pt-16 pb-12 lg:pt-20 lg:pb-14 bg-[#FAF9F6] edr-arch-grid-light border-t border-[#D6E0DC] overflow-hidden">
         <div className="max-w-7xl mx-auto px-6">
           <div className="grid lg:grid-cols-12 gap-8 items-center mb-12">
             <ScrollReveal variant="left" className="lg:col-span-6">
@@ -1361,7 +1407,7 @@ export function LandingPage({
             <ScrollReveal variant="zoom-out" delay={80} className="lg:col-span-6">
               <div className="group relative rounded-3xl overflow-hidden shadow-[0_24px_54px_-22px_rgba(14,31,29,0.4)] border border-[#E2E8E5] aspect-[16/9]">
                 <img
-                  src={ESTATE_IMAGES.buy_sell_handover}
+                  src={buySellImage}
                   alt="EDR GROUPS PVT LTD property consultation and brass key handover"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover edr-photo-zoom"
@@ -1642,7 +1688,7 @@ export function LandingPage({
                       onChange={(e) => setInqProject(e.target.value)}
                       className="w-full px-4 py-2.5 text-sm rounded-xl bg-white border border-[#DCE5E1] focus:border-[#0D6B57] focus:outline-none"
                     >
-                      {SHOWCASE_PROJECTS.map((proj) => (
+                      {displayProjects.map((proj) => (
                         <option key={proj.id}>{proj.name}</option>
                       ))}
                       <option>Custom Plot Allocation</option>

@@ -116,7 +116,7 @@ export function PortalSidebar({
 
   const avatarRing =
     roleTone === 'gold'
-      ? 'from-[#DFB457] to-[#9E7524] text-[#0E1F1D]'
+      ? 'from-[#DFB457] to-[#9E7524] text-[#0B1726]'
       : 'from-[#169177] to-[#0B5242] text-white';
 
   const renderPanelContent = (isCompact: boolean, isMobileDrawer: boolean) => (

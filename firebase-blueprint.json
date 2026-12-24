@@ -40,6 +40,50 @@
         "updatedAt"
       ]
     },
+    "PublicProgramConfig": {
+      "title": "PublicProgramConfig",
+      "description": "Publicly readable non-sensitive program configuration (excludes bank/UPI details and private agent commission rates).",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 100 },
+        "minInvestment": { "type": "number" },
+        "maxInvestment": { "type": "number" },
+        "coolingMonths": { "type": "number" },
+        "payoutMonths": { "type": "number" },
+        "totalReturnPercent": { "type": "number" },
+        "referralL1Rate": { "type": "number" },
+        "referralL2Rate": { "type": "number" },
+        "supportPhone": { "type": "string", "maxLength": 25 },
+        "supportEmail": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "companyName",
+        "minInvestment",
+        "maxInvestment",
+        "coolingMonths",
+        "payoutMonths",
+        "totalReturnPercent",
+        "referralL1Rate",
+        "referralL2Rate",
+        "updatedAt"
+      ]
+    },
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Admin-managed landing page image URLs and showcase project overrides (safe https:// or relative / paths only).",
+      "type": "object",
+      "properties": {
+        "heroImageUrl": { "type": "string", "maxLength": 500 },
+        "buySellImageUrl": { "type": "string", "maxLength": 500 },
+        "clubhouseImageUrl": { "type": "string", "maxLength": 500 },
+        "siteVisitImageUrl": { "type": "string", "maxLength": 500 },
+        "clearTitleImageUrl": { "type": "string", "maxLength": 500 },
+        "projectOverrides": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
     "UserProfile": {
       "title": "UserProfile",
       "description": "Authenticated user profile storing role, PII, referral codes, and optional agent commission tier.",
@@ -366,7 +410,11 @@
   "firestore": {
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/ProgramSettings" },
-      "description": "Global EDR Groups offer and commission rate settings."
+      "description": "Split program configuration: /settings/public (non-sensitive public read) and /settings/program (signed-in read, admin write)."
+    },
+    "/site_content/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Admin-managed landing page media URLs and showcase project text overrides."
     },
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },

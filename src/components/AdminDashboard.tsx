@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   Building2,
@@ -6,11 +6,13 @@ import {
   Check,
   Database,
   Download,
+  Image as ImageIcon,
   LayoutGrid,
   Menu,
   MessageSquare,
   Plus,
   Receipt,
+  RotateCcw,
   Settings,
   Share2,
   ShieldCheck,
@@ -18,6 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ESTATE_IMAGES, SHOWCASE_PROJECTS } from '../lib/catalog';
 import {
   exportToCsv,
   formatDateLabel,
@@ -45,21 +48,25 @@ import {
   fetchReferrals,
   fetchTransactions,
   saveProgramSettings,
+  saveSiteContent,
   seedCompleteDemoFlow,
   seedSampleCatalog,
 } from '../lib/firestoreService';
-import type {
-  CommissionRecord,
-  CommissionTier,
-  InquiryRecord,
-  InquiryStatus,
-  Plot,
-  PlotStatus,
-  ProgramSettings,
-  Purchase,
-  ReferralRewardRecord,
-  TransactionRecord,
-  UserProfile,
+import {
+  isSafeImageUrl,
+  type CommissionRecord,
+  type CommissionTier,
+  type InquiryRecord,
+  type InquiryStatus,
+  type Plot,
+  type PlotStatus,
+  type ProgramSettings,
+  type Purchase,
+  type ReferralRewardRecord,
+  type SiteContent,
+  type SiteProjectOverride,
+  type TransactionRecord,
+  type UserProfile,
 } from '../lib/types';
 import { PayoutScheduleModal } from './PayoutScheduleModal';
 import { PortalSidebar, type SidebarNavItem } from './PortalSidebar';
@@ -67,7 +74,9 @@ import { PortalSidebar, type SidebarNavItem } from './PortalSidebar';
 interface AdminDashboardProps {
   profile: UserProfile;
   settings: ProgramSettings;
+  siteContent: SiteContent;
   onSettingsRefresh: () => Promise<void>;
+  onSiteContentRefresh: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onBackToHome: () => void;
 }
@@ -81,12 +90,15 @@ type AdminTab =
   | 'users'
   | 'inquiries'
   | 'transactions'
+  | 'site_media'
   | 'settings';
 
 export function AdminDashboard({
   profile,
   settings,
+  siteContent,
   onSettingsRefresh,
+  onSiteContentRefresh,
   onSignOut,
   onBackToHome,
 }: AdminDashboardProps) {
@@ -107,6 +119,8 @@ export function AdminDashboard({
   const [schedulePurchase, setSchedulePurchase] = useState<Purchase | null>(null);
   const [utrInputs, setUtrInputs] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmDeletePlotId, setConfirmDeletePlotId] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Plot modal
   const [plotModalOpen, setPlotModalOpen] = useState(false);
@@ -145,6 +159,38 @@ export function AdminDashboard({
   });
   const [savingSettings, setSavingSettings] = useState(false);
 
+  // Site Media & Projects form
+  const buildSiteForm = useCallback((sc: SiteContent) => {
+    const projectOverrides: Record<string, SiteProjectOverride> = {};
+    for (const proj of SHOWCASE_PROJECTS) {
+      const ov = sc.projectOverrides?.[proj.id] || {};
+      projectOverrides[proj.id] = {
+        imageUrl: ov.imageUrl || '',
+        name: ov.name || '',
+        location: ov.location || '',
+        pricePerSqFtRange: ov.pricePerSqFtRange || '',
+        description: ov.description || '',
+      };
+    }
+    return {
+      heroImageUrl: sc.heroImageUrl || '',
+      buySellImageUrl: sc.buySellImageUrl || '',
+      clubhouseImageUrl: sc.clubhouseImageUrl || '',
+      siteVisitImageUrl: sc.siteVisitImageUrl || '',
+      clearTitleImageUrl: sc.clearTitleImageUrl || '',
+      projectOverrides,
+    };
+  }, []);
+
+  const [siteForm, setSiteForm] = useState<SiteContent>(() => buildSiteForm(siteContent));
+  const [savingSiteMedia, setSavingSiteMedia] = useState(false);
+
+  useEffect(() => {
+    setSiteForm(buildSiteForm(siteContent));
+  }, [siteContent, buildSiteForm]);
+
+  const totalPlanMonths = settings.coolingMonths + settings.payoutMonths;
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     setErrorBanner(null);
@@ -176,9 +222,20 @@ export function AdminDashboard({
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showNotice = (msg: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    setTimeout(() => setToast(null), 4000);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4500);
   };
 
   const openNewPlotModal = () => {
@@ -228,7 +285,7 @@ export function AdminDashboard({
           coolingMonths: settings.coolingMonths,
           payoutMonths: settings.payoutMonths,
           imageKey: pfImageKey,
-          description: pfDesc || 'Clear-title EDR GROUPS PVT LTD plot eligible for 24-month full return program.',
+          description: pfDesc || `Clear-title EDR GROUPS PVT LTD plot eligible for ${settings.payoutMonths}-month full return program.`,
         },
         settings,
         editingPlotId
@@ -243,10 +300,13 @@ export function AdminDashboard({
 
   const handleSeedCatalog = async () => {
     setBusyId('seed');
+    setErrorBanner(null);
     try {
       const count = await seedSampleCatalog();
       showNotice(count > 0 ? `Loaded ${count} sample EDR GROUPS PVT LTD plots (₹1L to ₹10Cr).` : 'Catalog already has plots.');
       await loadAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to load sample catalog.');
     } finally {
       setBusyId(null);
     }
@@ -258,7 +318,7 @@ export function AdminDashboard({
     try {
       const res = await seedCompleteDemoFlow(settings);
       if (res.alreadyLoaded) {
-        showNotice('Demo records are already loaded in Firestore. Use the tabs below to test Approvals, 25-Mo Payouts, Commissions, and Referrals.');
+        showNotice(`Demo records are already loaded in Firestore. Use the tabs below to test Approvals, ${totalPlanMonths}-Mo Payouts, Commissions, and Referrals.`);
       } else {
         showNotice(
           `Loaded missing demo records: ${res.plots} plots, ${res.users} users, ${res.purchases} purchases, ${res.commissions} commissions, ${res.referrals} referrals, and ${res.inquiries} leads.`
@@ -277,7 +337,7 @@ export function AdminDashboard({
     setErrorBanner(null);
     try {
       await adminApprovePurchase(pu, settings);
-      showNotice(`Approved ${pu.purchaseCode}. Generated 25-month schedule, commission & referral rewards.`);
+      showNotice(`Approved ${pu.purchaseCode}. Generated ${pu.coolingMonths + pu.payoutMonths}-month schedule, commission & referral rewards.`);
       await loadAll();
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Failed to approve purchase.');
@@ -288,10 +348,13 @@ export function AdminDashboard({
 
   const handleRejectPurchase = async (pu: Purchase) => {
     setBusyId(pu.id);
+    setErrorBanner(null);
     try {
       await adminRejectPurchase(pu);
       showNotice(`Rejected ${pu.purchaseCode}.`);
       await loadAll();
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to reject purchase.');
     } finally {
       setBusyId(null);
     }
@@ -337,6 +400,39 @@ export function AdminDashboard({
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorBanner(null);
+    if (!Number.isFinite(stForm.minInvestment) || stForm.minInvestment < 1000) {
+      setErrorBanner('Minimum investment must be at least ₹1,000.');
+      return;
+    }
+    if (!Number.isFinite(stForm.maxInvestment) || stForm.maxInvestment < stForm.minInvestment || stForm.maxInvestment > 1000000000) {
+      setErrorBanner('Maximum investment must be greater than or equal to minimum investment (up to ₹100 Cr).');
+      return;
+    }
+    if (!Number.isInteger(stForm.coolingMonths) || stForm.coolingMonths < 0 || stForm.coolingMonths > 12) {
+      setErrorBanner('Cooling months must be a whole number between 0 and 12.');
+      return;
+    }
+    if (!Number.isInteger(stForm.payoutMonths) || stForm.payoutMonths < 1 || stForm.payoutMonths > 60) {
+      setErrorBanner('Payout months must be a whole number between 1 and 60.');
+      return;
+    }
+    if (!Number.isFinite(stForm.totalReturnPercent) || stForm.totalReturnPercent < 1 || stForm.totalReturnPercent > 500) {
+      setErrorBanner('Total return % must be between 1 and 500.');
+      return;
+    }
+    if (
+      stForm.silverCommissionRate < 0 || stForm.silverCommissionRate > 25 ||
+      stForm.goldCommissionRate < 0 || stForm.goldCommissionRate > 25 ||
+      stForm.platinumCommissionRate < 0 || stForm.platinumCommissionRate > 25
+    ) {
+      setErrorBanner('Agent commission rates must be between 0% and 25%.');
+      return;
+    }
+    if (stForm.referralL1Rate < 0 || stForm.referralL1Rate > 20 || stForm.referralL2Rate < 0 || stForm.referralL2Rate > 10) {
+      setErrorBanner('Referral L1 must be 0–20% and L2 must be 0–10%.');
+      return;
+    }
     setSavingSettings(true);
     try {
       await saveProgramSettings(stForm);
@@ -346,6 +442,80 @@ export function AdminDashboard({
       setErrorBanner(err instanceof Error ? err.message : 'Unable to save settings.');
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const handleSaveSiteMedia = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorBanner(null);
+    const urlsToCheck: [string, string | undefined][] = [
+      ['Hero Banner Image', siteForm.heroImageUrl],
+      ['Buy & Sell Section Image', siteForm.buySellImageUrl],
+      ['Clubhouse Image', siteForm.clubhouseImageUrl],
+      ['Site Visit Image', siteForm.siteVisitImageUrl],
+      ['Clear Title Docs Image', siteForm.clearTitleImageUrl],
+    ];
+    for (const [label, val] of urlsToCheck) {
+      if (val && val.trim() && !isSafeImageUrl(val)) {
+        setErrorBanner(`${label} must start with https:// or / (relative path) and be under 500 characters.`);
+        return;
+      }
+    }
+    for (const proj of SHOWCASE_PROJECTS) {
+      const ovUrl = siteForm.projectOverrides?.[proj.id]?.imageUrl;
+      if (ovUrl && ovUrl.trim() && !isSafeImageUrl(ovUrl)) {
+        setErrorBanner(`${proj.name} image URL must start with https:// or / and be under 500 characters.`);
+        return;
+      }
+    }
+    setSavingSiteMedia(true);
+    try {
+      await saveSiteContent(siteForm);
+      await onSiteContentRefresh();
+      showNotice('Site media & project details saved globally.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to save site media.');
+    } finally {
+      setSavingSiteMedia(false);
+    }
+  };
+
+  const handleResetSiteMedia = async () => {
+    setErrorBanner(null);
+    setSavingSiteMedia(true);
+    try {
+      const empty: SiteContent = {
+        heroImageUrl: '',
+        buySellImageUrl: '',
+        clubhouseImageUrl: '',
+        siteVisitImageUrl: '',
+        clearTitleImageUrl: '',
+        projectOverrides: {},
+      };
+      await saveSiteContent(empty);
+      setSiteForm(buildSiteForm({}));
+      await onSiteContentRefresh();
+      showNotice('Reset site media and project cards to built-in defaults.');
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to reset site media.');
+    } finally {
+      setSavingSiteMedia(false);
+    }
+  };
+
+  const handleDeletePlotConfirmed = async (p: Plot) => {
+    setBusyId(p.id);
+    setErrorBanner(null);
+    try {
+      await deletePlot(p.id);
+      setConfirmDeletePlotId(null);
+      showNotice(`Removed plot ${p.plotNumber}.`);
+      await loadAll();
+    } catch (err) {
+      setConfirmDeletePlotId(null);
+      setErrorBanner(err instanceof Error ? err.message : 'Unable to delete plot.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -372,6 +542,7 @@ export function AdminDashboard({
     { id: 'transactions', label: 'Transactions', group: 'Finance & Ledger', icon: <Receipt className="w-4 h-4" /> },
     { id: 'users', label: 'Users & Agents', group: 'Directory & System', icon: <Users className="w-4 h-4" /> },
     { id: 'inquiries', label: 'Inquiries & Leads', group: 'Directory & System', icon: <MessageSquare className="w-4 h-4" /> },
+    { id: 'site_media', label: 'Site Media & Projects', group: 'Directory & System', icon: <ImageIcon className="w-4 h-4" /> },
     { id: 'settings', label: 'Program Settings', group: 'Directory & System', icon: <Settings className="w-4 h-4" /> },
   ];
 
@@ -460,7 +631,7 @@ export function AdminDashboard({
                     Welcome, {profile.fullName}
                   </h1>
                   <p className="text-xs text-[#CFE0DC] mt-1.5">
-                    {profile.email} · Full authority over plot inventory, approvals, 25-month payouts, agent commissions, and 2% referral disbursements.
+                    {profile.email} · Full authority over plot inventory, approvals, {totalPlanMonths}-month payouts, agent commissions, and {settings.referralL1Rate}% referral disbursements.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -546,7 +717,7 @@ export function AdminDashboard({
                     <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{commissions.length}</p>
                   </button>
                   <button type="button" onClick={() => setTab('referrals')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
-                    <p className="text-xs text-[#51615D]">Referrals (2%)</p>
+                    <p className="text-xs text-[#51615D]">Referrals ({settings.referralL1Rate}%)</p>
                     <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{referrals.length}</p>
                   </button>
                   <button type="button" onClick={() => setTab('transactions')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
@@ -710,7 +881,7 @@ export function AdminDashboard({
                                 onClick={() => setSchedulePurchase(pu)}
                                 className="px-3 py-1.5 text-xs font-medium border border-[#0F5C4D] text-[#0F5C4D] hover:bg-[#0F5C4D] hover:text-white cursor-pointer"
                               >
-                                25-Mo Payouts
+                                {pu.coolingMonths + pu.payoutMonths}-Mo Payouts
                               </button>
                             )}
                           </td>
@@ -745,7 +916,7 @@ export function AdminDashboard({
                       <th className="py-3 px-4">Project · Location</th>
                       <th className="py-3 px-4">Size · Facing</th>
                       <th className="py-3 px-4 text-right">Price</th>
-                      <th className="py-3 px-4 text-right">Monthly (×24)</th>
+                      <th className="py-3 px-4 text-right">Monthly (×{settings.payoutMonths})</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
@@ -766,18 +937,34 @@ export function AdminDashboard({
                           <button type="button" onClick={() => openEditPlotModal(p)} className="text-xs font-medium text-[#0F5C4D] hover:underline cursor-pointer">
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await deletePlot(p.id);
-                              showNotice(`Removed plot ${p.plotNumber}.`);
-                              await loadAll();
-                            }}
-                            aria-label={`Delete ${p.plotNumber}`}
-                            className="text-[#B91C1C] hover:opacity-70 cursor-pointer inline-flex align-middle"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeletePlotId === p.id ? (
+                            <span className="inline-flex items-center gap-1.5 ml-1">
+                              <button
+                                type="button"
+                                disabled={busyId === p.id}
+                                onClick={() => void handleDeletePlotConfirmed(p)}
+                                className="px-2 py-0.5 rounded bg-[#B91C1C] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                              >
+                                {busyId === p.id ? '...' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeletePlotId(null)}
+                                className="px-2 py-0.5 rounded border border-[#D4DBD7] text-[#4A5754] text-[11px] font-medium cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeletePlotId(p.id)}
+                              aria-label={`Delete ${p.plotNumber}`}
+                              className="text-[#B91C1C] hover:opacity-70 cursor-pointer inline-flex align-middle"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -956,9 +1143,14 @@ export function AdminDashboard({
                               value={u.role}
                               onChange={async (e) => {
                                 const nextRole = e.target.value as 'customer' | 'agent';
-                                await adminUpdateUserTierOrRole(u, { role: nextRole });
-                                showNotice(`Updated ${u.fullName} to ${nextRole}.`);
-                                await loadAll();
+                                setErrorBanner(null);
+                                try {
+                                  await adminUpdateUserTierOrRole(u, { role: nextRole });
+                                  showNotice(`Updated ${u.fullName} to ${nextRole}.`);
+                                  await loadAll();
+                                } catch (err) {
+                                  setErrorBanner(err instanceof Error ? err.message : 'Unable to update user role.');
+                                }
                               }}
                               className="px-2 py-1 text-xs border border-[#D4DBD7] bg-white"
                             >
@@ -972,12 +1164,17 @@ export function AdminDashboard({
                             value={u.commissionTier}
                             onChange={async (e) => {
                               const nextTier = e.target.value as CommissionTier;
-                              await adminUpdateUserTierOrRole(u, {
-                                commissionTier: nextTier,
-                                commissionRate: getTierRate(nextTier, settings),
-                              });
-                              showNotice(`Updated ${u.fullName} to ${nextTier} tier.`);
-                              await loadAll();
+                              setErrorBanner(null);
+                              try {
+                                await adminUpdateUserTierOrRole(u, {
+                                  commissionTier: nextTier,
+                                  commissionRate: getTierRate(nextTier, settings),
+                                });
+                                showNotice(`Updated ${u.fullName} to ${nextTier} tier.`);
+                                await loadAll();
+                              } catch (err) {
+                                setErrorBanner(err instanceof Error ? err.message : 'Unable to update commission tier.');
+                              }
                             }}
                             className="px-2 py-1 text-xs border border-[#D4DBD7] bg-white capitalize"
                           >
@@ -1031,8 +1228,14 @@ export function AdminDashboard({
                             <select
                               value={inq.status}
                               onChange={async (e) => {
-                                await adminUpdateInquiryStatus(inq.id, e.target.value as InquiryStatus);
-                                await loadAll();
+                                setErrorBanner(null);
+                                try {
+                                  await adminUpdateInquiryStatus(inq.id, e.target.value as InquiryStatus);
+                                  showNotice('Inquiry status updated.');
+                                  await loadAll();
+                                } catch (err) {
+                                  setErrorBanner(err instanceof Error ? err.message : 'Unable to update inquiry status.');
+                                }
                               }}
                               className="px-2 py-1 text-xs border border-[#D4DBD7] bg-white"
                             >
@@ -1108,6 +1311,168 @@ export function AdminDashboard({
                 </table>
               </div>
             </div>
+          ) : tab === 'site_media' ? (
+            <form onSubmit={handleSaveSiteMedia} className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Site Media &amp; Projects</h2>
+                  <p className="text-xs text-[#4A5754] mt-1">
+                    Update landing page photography and showcase project details globally. Leave any field blank to keep the built-in default. Use <span className="font-mono-num">https://</span> URLs or local <span className="font-mono-num">/assets/...</span> paths (max 500 chars).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={savingSiteMedia}
+                    onClick={() => void handleResetSiteMedia()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-[#D4DBD7] bg-white text-[#4A5754] hover:border-[#B91C1C] hover:text-[#B91C1C] cursor-pointer disabled:opacity-60"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset to Defaults
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingSiteMedia}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold bg-[#0F5C4D] hover:bg-[#0B473B] text-white cursor-pointer disabled:opacity-60"
+                  >
+                    {savingSiteMedia ? 'Saving...' : 'Save Site Media'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="edr-surface rounded-2xl p-6 space-y-5">
+                <h3 className="font-display text-lg font-semibold text-[#111C1A]">Global Section Photography</h3>
+                <div className="grid md:grid-cols-2 gap-5">
+                  {([
+                    { key: 'heroImageUrl', label: 'Hero Banner Image', fallback: ESTATE_IMAGES.hero },
+                    { key: 'buySellImageUrl', label: 'Buy & Sell Section Image', fallback: ESTATE_IMAGES.buy_sell_handover },
+                    { key: 'clubhouseImageUrl', label: 'Amenities · Clubhouse Image', fallback: ESTATE_IMAGES.clubhouse_lifestyle },
+                    { key: 'siteVisitImageUrl', label: 'Hospitality · Site Visit Image', fallback: ESTATE_IMAGES.family_site_visit },
+                    { key: 'clearTitleImageUrl', label: 'Verification · Clear Title Image', fallback: ESTATE_IMAGES.clear_title_docs },
+                  ] as const).map((slot) => {
+                    const currentVal = siteForm[slot.key] || '';
+                    const previewSrc = currentVal.trim() && isSafeImageUrl(currentVal) ? currentVal.trim() : slot.fallback;
+                    return (
+                      <div key={slot.key} className="flex gap-3.5 p-3.5 rounded-xl border border-[#E2E6E4] bg-[#FAFBFB]">
+                        <img
+                          src={previewSrc}
+                          alt={slot.label}
+                          referrerPolicy="no-referrer"
+                          className="w-24 h-20 object-cover rounded-lg border border-[#DCE5E1] shrink-0 bg-[#EDF2F0]"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <label className="block text-xs font-semibold text-[#111C1A] mb-1">{slot.label}</label>
+                          <input
+                            type="text"
+                            value={currentVal}
+                            placeholder="https://... or /assets/..."
+                            onChange={(e) => setSiteForm((prev) => ({ ...prev, [slot.key]: e.target.value }))}
+                            className="w-full px-2.5 py-1.5 text-xs font-mono-num border border-[#D4DBD7] rounded-lg bg-white"
+                          />
+                          <p className="text-[11px] text-[#51615D] mt-1">
+                            {currentVal.trim()
+                              ? isSafeImageUrl(currentVal)
+                                ? 'Custom URL active'
+                                : 'Invalid URL (use https:// or /)'
+                              : 'Using built-in default'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="edr-surface rounded-2xl p-6 space-y-5">
+                <h3 className="font-display text-lg font-semibold text-[#111C1A]">Showcase Projects (6 Layouts)</h3>
+                <div className="grid lg:grid-cols-2 gap-5">
+                  {SHOWCASE_PROJECTS.map((proj) => {
+                    const ov = siteForm.projectOverrides?.[proj.id] || {};
+                    const previewSrc = ov.imageUrl?.trim() && isSafeImageUrl(ov.imageUrl) ? ov.imageUrl.trim() : proj.image;
+                    const updateOverride = (patch: Partial<SiteProjectOverride>) => {
+                      setSiteForm((prev) => ({
+                        ...prev,
+                        projectOverrides: {
+                          ...(prev.projectOverrides || {}),
+                          [proj.id]: {
+                            ...(prev.projectOverrides?.[proj.id] || {}),
+                            ...patch,
+                          },
+                        },
+                      }));
+                    };
+                    return (
+                      <div key={proj.id} className="p-4 rounded-xl border border-[#E2E6E4] bg-[#FAFBFB] space-y-3">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={previewSrc}
+                            alt={proj.name}
+                            referrerPolicy="no-referrer"
+                            className="w-20 h-16 object-cover rounded-lg border border-[#DCE5E1] shrink-0 bg-[#EDF2F0]"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#111C1A] truncate">{proj.name}</p>
+                            <p className="text-[11px] text-[#51615D] truncate">{proj.location}</p>
+                            <p className="text-[11px] font-mono-num text-[#0D6B57]">{proj.pricePerSqFtRange}</p>
+                          </div>
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-2.5">
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-medium text-[#4A5754] mb-0.5">Image URL</label>
+                            <input
+                              type="text"
+                              value={ov.imageUrl || ''}
+                              placeholder={proj.image}
+                              onChange={(e) => updateOverride({ imageUrl: e.target.value })}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono-num border border-[#D4DBD7] rounded-lg bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#4A5754] mb-0.5">Display Name</label>
+                            <input
+                              type="text"
+                              value={ov.name || ''}
+                              placeholder={proj.name}
+                              onChange={(e) => updateOverride({ name: e.target.value })}
+                              className="w-full px-2.5 py-1.5 text-xs border border-[#D4DBD7] rounded-lg bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-[#4A5754] mb-0.5">Price / sq.ft Range</label>
+                            <input
+                              type="text"
+                              value={ov.pricePerSqFtRange || ''}
+                              placeholder={proj.pricePerSqFtRange}
+                              onChange={(e) => updateOverride({ pricePerSqFtRange: e.target.value })}
+                              className="w-full px-2.5 py-1.5 text-xs border border-[#D4DBD7] rounded-lg bg-white"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-medium text-[#4A5754] mb-0.5">Location</label>
+                            <input
+                              type="text"
+                              value={ov.location || ''}
+                              placeholder={proj.location}
+                              onChange={(e) => updateOverride({ location: e.target.value })}
+                              className="w-full px-2.5 py-1.5 text-xs border border-[#D4DBD7] rounded-lg bg-white"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-medium text-[#4A5754] mb-0.5">Short Description</label>
+                            <textarea
+                              rows={2}
+                              value={ov.description || ''}
+                              placeholder={proj.description}
+                              onChange={(e) => updateOverride({ description: e.target.value })}
+                              className="w-full px-2.5 py-1.5 text-xs border border-[#D4DBD7] rounded-lg bg-white resize-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </form>
           ) : (
             <form onSubmit={handleSaveSettings} className="max-w-3xl edr-surface rounded-2xl p-7 space-y-6">
               <div>
