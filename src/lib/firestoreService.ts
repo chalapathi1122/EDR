@@ -548,9 +548,10 @@ export async function adminUpdateUserTierOrRole(
       );
     }
 
+    const nextStatus = updates.status || targetUser.status;
     batch.update(doc(db, 'users', targetUser.uid), cleanOptional({
       role: nextRole,
-      status: updates.status || targetUser.status,
+      status: nextStatus,
       agentCode,
       commissionTier: nextTier,
       commissionRate:
@@ -559,6 +560,26 @@ export async function adminUpdateUserTierOrRole(
           : targetUser.commissionRate,
       updatedAt: serverTimestamp(),
     }));
+
+    const joinedAtIso =
+      targetUser.createdAt && typeof targetUser.createdAt.toDate === 'function'
+        ? targetUser.createdAt.toDate().toISOString()
+        : new Date().toISOString();
+    batch.set(
+      doc(db, 'unilevel_agents', targetUser.uid),
+      cleanOptional({
+        uid: targetUser.uid,
+        agentCode: (agentCode || targetUser.referralCode).slice(0, 32),
+        displayName: targetUser.fullName.slice(0, 120),
+        sponsorUid: targetUser.referredByUid,
+        sponsorCode: targetUser.referredByCode,
+        status: nextStatus === 'active' ? 'active' : 'inactive',
+        role: nextRole,
+        joinedAtIso,
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
 
     await batch.commit();
     return newlyIssuedCode;
@@ -678,6 +699,47 @@ export async function deletePlot(plotId: string): Promise<void> {
       throw error;
     }
     handleFirestoreError(error, OperationType.DELETE, `plots/${plotId}`);
+  }
+}
+
+/**
+ * Audited soft-archival for plots that must retain linked financial history.
+ * Marks the plot reserved/unavailable and appends an immutable audit note without deleting records.
+ */
+export async function archivePlotRecord(plotId: string, reason: string, actorUid: string): Promise<void> {
+  const cleanReason = reason.trim().slice(0, 300);
+  if (cleanReason.length < 5) {
+    throw new Error('Provide an archival reason (minimum 5 characters) for audit records.');
+  }
+  const plotRef = doc(db, 'plots', plotId);
+  try {
+    const plotSnap = await getDoc(plotRef);
+    if (!plotSnap.exists()) throw new Error('Plot record not found.');
+    const plotData = plotSnap.data() as Plot;
+    if (plotData.status === 'sold') {
+      throw new Error(`Plot ${plotData.plotNumber} is already sold and cannot be archived over an active allotment.`);
+    }
+    await runTransaction(db, async (tx) => {
+      tx.update(plotRef, {
+        status: 'reserved',
+        description: `[ARCHIVED ${new Date().toISOString().slice(0, 10)}] ${cleanReason} — ${plotData.description || ''}`.slice(0, VALIDATION_LIMITS.descriptionMax),
+        updatedAt: serverTimestamp(),
+      });
+      tx.set(doc(collection(db, 'audit_logs')), {
+        action: 'plot.archived',
+        category: 'system',
+        targetId: plotId,
+        targetLabel: `${plotData.plotNumber} · ${plotData.projectName}`,
+        summary: `Archived plot instead of hard delete: ${cleanReason}`,
+        performedByUid: actorUid,
+        createdAt: serverTimestamp(),
+      });
+    });
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes('cannot be archived') || error.message.includes('not found'))) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, `plots/${plotId}`);
   }
 }
 
@@ -991,8 +1053,8 @@ export async function seedCompleteDemoFlow(settings: ProgramSettings): Promise<D
         customerUid: 'demo_cust_02',
         customerName: 'Meera Iyer (Demo Customer)',
         plotId: 'edr_plot_04',
-        plotLabel: 'Plot #38 · EDR Sovereign Ridge',
-        projectName: 'EDR Sovereign Ridge',
+        plotLabel: 'Plot #38 · EDR Emerald Enclave',
+        projectName: 'EDR Emerald Enclave',
         amount: 2400000,
         coolingMonths: 1,
         payoutMonths: 24,
@@ -1107,7 +1169,7 @@ export async function seedCompleteDemoFlow(settings: ProgramSettings): Promise<D
         purchaseId: 'pur_demo_active_2',
         purchaseCode: 'EDR-P-DEMO2',
         customerName: 'Meera Iyer (Demo Customer)',
-        plotLabel: 'Plot #38 · EDR Sovereign Ridge',
+        plotLabel: 'Plot #38 · EDR Emerald Enclave',
         saleAmount: 2400000,
         ratePercent: settings.goldCommissionRate,
         commissionAmount: commApprAmt,
@@ -1231,7 +1293,7 @@ export async function seedCompleteDemoFlow(settings: ProgramSettings): Promise<D
         status: 'completed',
         paymentMode: 'bank_transfer',
         reference: 'SBINR5202612093310',
-        description: 'Plot purchase booking EDR-P-DEMO2 (Plot #38 · EDR Sovereign Ridge)',
+        description: 'Plot purchase booking EDR-P-DEMO2 (Plot #38 · EDR Emerald Enclave)',
       },
       {
         id: 'tx_demo_p3',
@@ -1484,6 +1546,7 @@ export async function adminApprovePurchase(
 
   try {
     // Query linked payment transaction IDs outside transaction (queries are disallowed inside transactions)
+    // Pre-read payment transaction refs so status transitions remain atomic.
     const txQuery = query(
       collection(db, 'transactions'),
       where('purchaseId', '==', purchase.id),
@@ -1493,22 +1556,9 @@ export async function adminApprovePurchase(
     const txQuerySnap = await getDocs(txQuery);
     const txRefs = txQuerySnap.docs.map((d) => d.ref);
 
-    // Pre-read referrer L1's referredByUid hint so we can fetch L2 inside the transaction
-    let ref2HintUid: string | undefined;
-    if (purchase.referrerUid) {
-      const ref1HintSnap = await getDoc(doc(db, 'users', purchase.referrerUid));
-      if (ref1HintSnap.exists()) {
-        const hint = ref1HintSnap.data() as UserProfile;
-        if (hint.referredByUid && hint.referredByUid !== purchase.customerUid) {
-          ref2HintUid = hint.referredByUid;
-        }
-      }
-    }
-
+    // Legal approval gate: do not generate new live cashback/return schedules until approved.
+    const cashbackLiveEnabled = import.meta.env.VITE_CASHBACK_LIVE_ENABLED === 'true';
     const now = new Date();
-    const commDocId = `comm_${purchase.id}`;
-    const ref1DocId = `ref1_${purchase.id}`;
-    const ref2DocId = `ref2_${purchase.id}`;
 
     await runTransaction(db, async (tx) => {
       const purchaseRef = doc(db, 'purchases', purchase.id);
@@ -1521,56 +1571,46 @@ export async function adminApprovePurchase(
         throw new Error(`Purchase ${livePurchase.purchaseCode} was already ${livePurchase.status}.`);
       }
 
-      // Guard linked plot availability inside transaction
-      const plotRef = livePurchase.plotId && livePurchase.plotId !== 'custom'
-        ? doc(db, 'plots', livePurchase.plotId)
-        : null;
-      const plotSnap = plotRef ? await tx.get(plotRef) : null;
-      if (plotSnap && plotSnap.exists() && (plotSnap.data() as Plot).status === 'sold') {
-        throw new Error('Linked plot is already marked sold. Reject this duplicate request instead.');
-      }
-
-      // Read agent, referrers, and payment tx docs inside transaction
-      const agentSnap = livePurchase.agentUid ? await tx.get(doc(db, 'users', livePurchase.agentUid)) : null;
-      const ref1Snap = livePurchase.referrerUid ? await tx.get(doc(db, 'users', livePurchase.referrerUid)) : null;
-      const ref2Snap = ref2HintUid ? await tx.get(doc(db, 'users', ref2HintUid)) : null;
-      const existingCommSnap = livePurchase.agentUid ? await tx.get(doc(db, 'commissions', commDocId)) : null;
-      const existingRef1Snap = livePurchase.referrerUid ? await tx.get(doc(db, 'referrals', ref1DocId)) : null;
-      const existingRef2Snap = ref2HintUid ? await tx.get(doc(db, 'referrals', ref2DocId)) : null;
-      const liveTxSnaps = await Promise.all(txRefs.map((ref) => tx.get(ref)));
-
-      let agentRate = settings.silverCommissionRate;
-      if (agentSnap && agentSnap.exists()) {
-        const agentData = agentSnap.data() as UserProfile;
-        agentRate = agentData.commissionRate || getTierRate(agentData.commissionTier, settings);
-      }
-      const referrerL1 = ref1Snap && ref1Snap.exists() ? (ref1Snap.data() as UserProfile) : null;
-      const referrerL2 =
-        referrerL1 &&
-        ref2Snap &&
-        ref2Snap.exists() &&
-        referrerL1.referredByUid === ref2HintUid &&
-        ref2HintUid !== livePurchase.customerUid
-          ? (ref2Snap.data() as UserProfile)
+      // Guard linked plot availability strictly inside transaction against simultaneous double-sales.
+      const plotRef =
+        livePurchase.plotId && livePurchase.plotId !== 'custom'
+          ? doc(db, 'plots', livePurchase.plotId)
           : null;
+      const plotSnap = plotRef ? await tx.get(plotRef) : null;
+      if (plotSnap && plotSnap.exists()) {
+        const livePlotStatus = (plotSnap.data() as Plot).status;
+        if (livePlotStatus === 'sold') {
+          throw new Error('Linked plot is already marked sold. Reject this duplicate request instead.');
+        }
+        if (livePlotStatus === 'reserved') {
+          throw new Error(
+            'Linked plot is currently reserved/archived. Release the reservation before approving a new sale.'
+          );
+        }
+      }
+
+      const liveTxSnaps = await Promise.all(txRefs.map((ref) => tx.get(ref)));
 
       const coolingEndDate = new Date(
         now.getFullYear(),
         now.getMonth() + livePurchase.coolingMonths,
         Math.min(now.getDate(), 28)
       );
-      const schedule = buildReturnSchedule(
-        livePurchase.amount,
-        livePurchase.coolingMonths,
-        livePurchase.payoutMonths,
-        settings.totalReturnPercent,
-        now
-      );
+      const schedule = cashbackLiveEnabled
+        ? buildReturnSchedule(
+            livePurchase.amount,
+            livePurchase.coolingMonths,
+            livePurchase.payoutMonths,
+            settings.totalReturnPercent,
+            now
+          )
+        : [];
 
       tx.update(purchaseRef, {
         status: 'active',
         approvedAt: now.toISOString(),
         coolingEndsAt: coolingEndDate.toISOString(),
+        ...(cashbackLiveEnabled ? {} : { totalReturnTarget: 0, monthlyPayout: 0 }),
         updatedAt: serverTimestamp(),
       });
 
@@ -1590,7 +1630,8 @@ export async function adminApprovePurchase(
         }
       });
 
-      // Generate cooling + monthly payout installments deterministically
+      // Generate monthly cashback installments ONLY when legal approval flag is enabled.
+      // Existing signed historical agreement schedules remain untouched.
       schedule.forEach((row) => {
         const payoutId = `m${String(row.monthNumber).padStart(2, '0')}`;
         tx.set(doc(db, 'purchases', purchase.id, 'payouts', payoutId), {
@@ -1607,85 +1648,18 @@ export async function adminApprovePurchase(
         });
       });
 
-      // Idempotent Agent Commission (deterministic doc ID)
-      if (livePurchase.agentUid && livePurchase.agentCode && existingCommSnap && !existingCommSnap.exists()) {
-        const commissionAmount = Math.round((livePurchase.amount * agentRate) / 100);
-        tx.set(doc(db, 'commissions', commDocId), {
-          commissionCode: generateShortCode('COM'),
-          agentUid: livePurchase.agentUid,
-          agentCode: livePurchase.agentCode,
-          agentName: livePurchase.agentName || 'Partner Agent',
-          purchaseId: purchase.id,
-          purchaseCode: livePurchase.purchaseCode,
-          customerName: livePurchase.customerName,
-          plotLabel: livePurchase.plotLabel,
-          saleAmount: livePurchase.amount,
-          ratePercent: agentRate,
-          commissionAmount,
-          status: 'approved',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      // Idempotent Level 1 Referral Bonus (No double-dipping: skipped if closing Agent is also the Referrer)
-      const isSameAsClosingAgent = Boolean(
-        referrerL1 && livePurchase.agentUid && referrerL1.uid === livePurchase.agentUid
-      );
-      if (referrerL1 && !isSameAsClosingAgent && existingRef1Snap && !existingRef1Snap.exists()) {
-        const bonus1 = Math.round((livePurchase.amount * settings.referralL1Rate) / 100);
-        tx.set(doc(db, 'referrals', ref1DocId), {
-          referralCode: livePurchase.referrerCode || referrerL1.referralCode,
-          referrerUid: referrerL1.uid,
-          referrerName: referrerL1.fullName,
-          referredUid: livePurchase.customerUid,
-          referredName: livePurchase.customerName,
-          level: 1,
-          purchaseId: purchase.id,
-          purchaseCode: livePurchase.purchaseCode,
-          purchaseAmount: livePurchase.amount,
-          ratePercent: settings.referralL1Rate,
-          bonusAmount: bonus1,
-          status: 'approved',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      // Idempotent Level 2 Referral Bonus (excluded if L2 is the customer or closing agent)
-      const isL2AgentConflict = Boolean(
-        referrerL2 && livePurchase.agentUid && referrerL2.uid === livePurchase.agentUid
-      );
-      if (
-        referrerL2 &&
-        !isL2AgentConflict &&
-        settings.referralL2Rate > 0 &&
-        existingRef2Snap &&
-        !existingRef2Snap.exists()
-      ) {
-        const bonus2 = Math.round((livePurchase.amount * settings.referralL2Rate) / 100);
-        tx.set(doc(db, 'referrals', ref2DocId), {
-          referralCode: referrerL2.referralCode,
-          referrerUid: referrerL2.uid,
-          referrerName: referrerL2.fullName,
-          referredUid: livePurchase.customerUid,
-          referredName: livePurchase.customerName,
-          level: 2,
-          purchaseId: purchase.id,
-          purchaseCode: livePurchase.purchaseCode,
-          purchaseAmount: livePurchase.amount,
-          ratePercent: settings.referralL2Rate,
-          bonusAmount: bonus2,
-          status: 'approved',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
+      // LEGACY COMMISSION ENGINE DISABLED:
+      // New Silver/Gold/Platinum commissions and legacy L1/L2 referral bonuses are NO LONGER
+      // generated during purchase approval. Historical records remain preserved read-only in
+      // Historical Archive. Active 5-Level Unilevel commissions must be registered exclusively
+      // through the trusted backend from verified eligible collected company revenue.
     });
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('already') || error.message.includes('not found'))
+      (error.message.includes('already') ||
+        error.message.includes('not found') ||
+        error.message.includes('reserved/archived'))
     ) {
       throw error;
     }

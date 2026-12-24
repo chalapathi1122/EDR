@@ -1,0 +1,104 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "unilevel_commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "beneficiaryUid", "order": "ASCENDING" },
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "transactionId", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_commissions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "levelKey", "order": "ASCENDING" },
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "completedAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "sellingAgentUid", "order": "ASCENDING" },
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "completedAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_transactions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "isStaging", "order": "ASCENDING" },
+        { "fieldPath": "completedAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_agents",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "sponsorUid", "order": "ASCENDING" },
+        { "fieldPath": "uid", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "unilevel_plan_versions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "version", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "maker_checker_requests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "audit_logs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "createdAtIso", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

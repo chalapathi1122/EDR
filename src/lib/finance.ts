@@ -189,15 +189,21 @@ export function normalizeCode(value: string): string {
   return value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
 }
 
+export function sanitizeCsvCell(val: string | number): string {
+  const isNumericType = typeof val === 'number' && Number.isFinite(val);
+  let str = String(val ?? '');
+  // Neutralize spreadsheet formula injection on string values (never alter real numeric values like -4000)
+  if (!isNumericType && /^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function exportToCsv(filename: string, headers: string[], rows: (string | number)[][]) {
-  const escapeCell = (val: string | number) => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-  const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+  const csv = [headers.map(sanitizeCsvCell).join(','), ...rows.map((r) => r.map(sanitizeCsvCell).join(','))].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -261,6 +267,22 @@ export function statusLabel(status: string): string {
       return 'Approved';
     case 'cancelled':
       return 'Cancelled';
+    case 'reversed':
+      return 'Reversed';
+    case 'refunded':
+      return 'Refunded';
+    case 'partially_refunded':
+      return 'Partial Refund';
+    case 'not_submitted':
+      return 'Not Submitted';
+    case 'pending_review':
+      return 'KYC Pending';
+    case 'verified':
+      return 'Verified';
+    case 'recovery_due':
+      return 'Recovery Due';
+    case 'recovered':
+      return 'Recovered';
     case 'available':
       return 'Available';
     case 'reserved':
@@ -307,6 +329,8 @@ export function statusPillClass(status: string): string {
     case 'completed':
     case 'available':
     case 'converted':
+    case 'verified':
+    case 'recovered':
       return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#0D6B57] border border-[#86EFAC]/70';
     case 'pending':
     case 'cooling':
@@ -314,10 +338,15 @@ export function statusPillClass(status: string): string {
     case 'reserved':
     case 'contacted':
     case 'new':
+    case 'partially_refunded':
+    case 'pending_review':
       return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]/80';
     case 'rejected':
     case 'hold':
     case 'cancelled':
+    case 'reversed':
+    case 'refunded':
+    case 'recovery_due':
     case 'failed':
     case 'suspended':
       return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEE2E2] text-[#B91C1C] border border-[#FCA5A5]/80';

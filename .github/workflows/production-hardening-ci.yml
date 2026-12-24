@@ -1,0 +1,79 @@
+name: Sampada Production Hardening CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify-backend-and-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17 for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: ESLint Firestore security rules
+        run: npx eslint DRAFT_firestore.rules firestore.rules infra/firestore.prod.rules
+
+      - name: Run Unilevel engine, backend, E2E, UAT 100-agent simulation, concurrency & stress tests
+        run: npx tsx --test src/lib/__tests__/unilevelPlan.test.ts src/lib/__tests__/unilevelBackend.test.ts src/lib/__tests__/unilevelE2E.test.ts src/lib/__tests__/uatBusinessSimulation.test.ts
+
+      - name: Run live Firebase Emulator security rule tests
+        run: |
+          npm install --no-save @firebase/rules-unit-testing firebase-tools
+          npx firebase emulators:exec --only auth,firestore --project demo-sampada-audit "npx tsx --test tests/security/firestore.rules.test.ts"
+
+      - name: Verify production frontend build
+        run: npm run build
+
+  playwright-staging-smoke:
+    runs-on: ubuntu-latest
+    needs: verify-backend-and-rules
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save @playwright/test && npx playwright install --with-deps chromium
+      - name: Start staging server and run Playwright responsive & security smoke tests
+        env:
+          REAL_MONEY_ENABLED: 'false'
+          CASHBACK_LIVE_ENABLED: 'false'
+          STAGING_TEST_MODE: 'true'
+        run: |
+          npx tsx server.ts &
+          SERVER_PID=$!
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:3000/api/unilevel/status >/dev/null; then break; fi
+            sleep 1
+          done
+          npx playwright test tests/e2e/sampada-staging.spec.ts || (kill $SERVER_PID && exit 1)
+          kill $SERVER_PID
+      - name: Upload Playwright screenshots and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-staging-evidence
+          path: test-results/
+          retention-days: 30

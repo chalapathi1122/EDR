@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Award,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
@@ -26,17 +28,43 @@ import {
   ShieldCheck,
   Trash2,
   Trophy,
+  UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
-  computeAgentMilestoneProgress,
-} from '../lib/agentRewards';
+  DEFAULT_UNILEVEL_CONFIG,
+  UNILEVEL_COMPLIANCE_RULES,
+  UNILEVEL_LEVEL_LABELS,
+  bpsToPercent,
+  buildSponsorNetworkIndex,
+  computeDownlineSummaryIndexed,
+  computeReconciliationSummary,
+  formatPaiseINR,
+  getTotalConfigBps,
+  paiseToRupees,
+  userProfileToSponsorNode,
+  validateUnilevelConfig,
+  type UnilevelCommissionStatus,
+  type UnilevelLevelKey,
+  type UnilevelPlanConfig,
+} from '../lib/unilevelPlan';
 import {
-  BINARY_PLAN_CONFIG,
-  BINARY_POLICY_RULES,
-  computeBinaryCompanyMarginRows,
-} from '../lib/binaryPlan';
+  adminBackfillUnilevelAgentNodes,
+  adminMarkRecoverySettled,
+  adminPartialRefundUnilevelTransaction,
+  adminRecordAndGenerateUnilevelCommissions,
+  adminReverseUnilevelTransaction,
+  adminReviewAgentCompliance,
+  adminUpdateUnilevelCommissionStatus,
+  fetchAllAgentComplianceAdmin,
+  fetchUnilevelCommissions,
+  fetchUnilevelPlanVersions,
+  fetchUnilevelSettings,
+  fetchUnilevelTransactions,
+  saveUnilevelSettings,
+} from '../lib/unilevelService';
 import {
   exportToCsv,
   formatDateLabel,
@@ -51,8 +79,6 @@ import {
 } from '../lib/finance';
 import {
   adminApprovePurchase,
-  adminDisburseCommission,
-  adminDisburseReferral,
   adminRejectPurchase,
   adminUpdateInquiryStatus,
   adminUpdateUserTierOrRole,
@@ -72,6 +98,7 @@ import {
   seedSampleCatalog,
 } from '../lib/firestoreService';
 import {
+  type AgentComplianceRecord,
   type AuditCategory,
   type AuditLogRecord,
   type CommissionRecord,
@@ -85,16 +112,21 @@ import {
   type ReferralRewardRecord,
   type SiteContent,
   type TransactionRecord,
+  type UnilevelCommissionRecord,
+  type UnilevelPlanVersionRecord,
+  type UnilevelTransactionRecord,
   type UserProfile,
 } from '../lib/types';
 import { buildAdminReminders } from '../lib/notifications';
 import { AdminSiteMediaManager } from './AdminSiteMediaManager';
-import { AgentMlmTree } from './AgentMlmTree';
 import { ConfirmActionModal, type ConfirmActionConfig } from './ConfirmActionModal';
 import { MarketingBrochureModal } from './MarketingBrochureModal';
 import { NotificationCenterModal } from './NotificationCenterModal';
 import { PayoutScheduleModal } from './PayoutScheduleModal';
 import { PortalSidebar, type SidebarNavItem } from './PortalSidebar';
+import { AgentManagementHub, type AgentHubSection } from './agent/AgentManagementHub';
+import { StagingModeBanner } from './agent/StagingModeBanner';
+import { unilevelApi, type BackendPublicStatus } from '../lib/unilevelApi';
 
 interface AdminDashboardProps {
   profile: UserProfile;
@@ -106,15 +138,26 @@ interface AdminDashboardProps {
   onBackToHome: () => void;
 }
 
+const AGENT_HUB_SECTIONS: ReadonlyArray<AgentHubSection> = [
+  'agent_overview',
+  'agent_all',
+  'agent_add',
+  'agent_network',
+  'agent_ledger',
+  'agent_payouts',
+  'agent_kyc',
+  'agent_reserve',
+  'agent_reports',
+  'agent_plan',
+  'agent_archive',
+];
+
 type AdminTab =
   | 'overview'
   | 'plots'
   | 'purchases'
-  | 'commissions'
-  | 'agent_offers'
-  | 'mlm_network'
+  | AgentHubSection
   | 'reminders'
-  | 'referrals'
   | 'users'
   | 'inquiries'
   | 'transactions'
@@ -139,6 +182,8 @@ export function AdminDashboard({
   onBackToHome,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [backendStatus, setBackendStatus] = useState<BackendPublicStatus | null>(null);
+  const [prefillPurchase, setPrefillPurchase] = useState<Purchase | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [commissions, setCommissions] = useState<CommissionRecord[]>([]);
@@ -147,6 +192,32 @@ export function AdminDashboard({
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [unilevelConfig, setUnilevelConfig] = useState<UnilevelPlanConfig>(DEFAULT_UNILEVEL_CONFIG);
+  const [ulConfigDraft, setUlConfigDraft] = useState<UnilevelPlanConfig>(DEFAULT_UNILEVEL_CONFIG);
+  const [ulTransactions, setUlTransactions] = useState<UnilevelTransactionRecord[]>([]);
+  const [ulCommissions, setUlCommissions] = useState<UnilevelCommissionRecord[]>([]);
+  const [ulPlanVersions, setUlPlanVersions] = useState<UnilevelPlanVersionRecord[]>([]);
+  const [agentComplianceList, setAgentComplianceList] = useState<AgentComplianceRecord[]>([]);
+  const [ulLevelFilter, setUlLevelFilter] = useState<'all' | UnilevelLevelKey>('all');
+  const [ulStatusFilter, setUlStatusFilter] = useState<'all' | UnilevelCommissionStatus>('all');
+  const [ulCommSearch, setUlCommSearch] = useState('');
+  const [ulCommPage, setUlCommPage] = useState(1);
+  const [ulUtrInputs, setUlUtrInputs] = useState<Record<string, string>>({});
+  const [ulPartialRefundAmounts, setUlPartialRefundAmounts] = useState<Record<string, string>>({});
+  const [ulPartialRefundReasons, setUlPartialRefundReasons] = useState<Record<string, string>>({});
+  const [ulRecoveryNotes, setUlRecoveryNotes] = useState<Record<string, string>>({});
+  const [ulSavingConfig, setUlSavingConfig] = useState(false);
+  const [ulSyncingIndex, setUlSyncingIndex] = useState(false);
+  const [ulRecordingTx, setUlRecordingTx] = useState(false);
+  const UL_COMM_PAGE_SIZE = 25;
+  const [ulTxAgentUid, setUlTxAgentUid] = useState('');
+  const [ulTxCustomer, setUlTxCustomer] = useState('');
+  const [ulTxProject, setUlTxProject] = useState('EDR Emerald Enclave');
+  const [ulTxPlot, setUlTxPlot] = useState('');
+  const [ulTxPropertyValue, setUlTxPropertyValue] = useState('');
+  const [ulTxRevenue, setUlTxRevenue] = useState('');
+  const [ulTxRef, setUlTxRef] = useState('');
+  const [ulTxNotes, setUlTxNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -220,7 +291,7 @@ export function AdminDashboard({
     setLoading(true);
     setErrorBanner(null);
     try {
-      const [pl, pu, co, rf, us, iq, tx, al] = await Promise.all([
+      const [pl, pu, co, rf, us, iq, tx, al, ulCfg, ulTx, ulComm, ulVers, compList] = await Promise.all([
         fetchPlots(),
         fetchPurchases(profile),
         fetchCommissions(profile),
@@ -229,6 +300,11 @@ export function AdminDashboard({
         fetchInquiries(profile),
         fetchTransactions(profile),
         fetchAuditLogs(),
+        fetchUnilevelSettings(),
+        fetchUnilevelTransactions(profile),
+        fetchUnilevelCommissions(profile),
+        fetchUnilevelPlanVersions(20),
+        fetchAllAgentComplianceAdmin(),
       ]);
       setPlots(pl);
       setPurchases(pu);
@@ -238,6 +314,12 @@ export function AdminDashboard({
       setInquiries(iq);
       setTransactions(tx);
       setAuditLogs(al);
+      setUnilevelConfig(ulCfg);
+      setUlConfigDraft(ulCfg);
+      setUlTransactions(ulTx);
+      setUlCommissions(ulComm);
+      setUlPlanVersions(ulVers);
+      setAgentComplianceList(compList);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : 'Unable to load admin records.');
     } finally {
@@ -247,6 +329,10 @@ export function AdminDashboard({
 
   useEffect(() => {
     void loadAll();
+    void unilevelApi
+      .getStatus()
+      .then((s) => setBackendStatus(s))
+      .catch(() => setBackendStatus(null));
   }, [loadAll]);
 
   useEffect(() => {
@@ -441,85 +527,7 @@ export function AdminDashboard({
     });
   };
 
-  const requestDisburseCommission = (comm: CommissionRecord) => {
-    const utr = (utrInputs[comm.id] || '').trim();
-    if (utr.length < 3) {
-      setErrorBanner('Enter a UTR reference before disbursing commission.');
-      return;
-    }
-    setConfirmConfig({
-      title: 'Disburse Agent Commission',
-      description: `Confirm bank/UPI transfer of ${formatINR(comm.commissionAmount)} (${comm.ratePercent}%) to ${comm.agentName} using UTR reference ${utr}.`,
-      targetLabel: `${comm.agentName} (${comm.agentCode}) · ${comm.purchaseCode}`,
-      previousValue: statusLabel(comm.status),
-      newValue: `Paid · ${utr}`,
-      confirmLabel: 'Confirm Payout',
-      tone: 'warning',
-      reasonPlaceholder: 'Optional payout desk note...',
-      onConfirm: async (reason) => {
-        setBusyId(comm.id);
-        setErrorBanner(null);
-        try {
-          await adminDisburseCommission(comm, utr);
-          await logAuditEvent({
-            actor: profile,
-            action: 'COMMISSION_PAID',
-            category: 'finance',
-            targetId: comm.id,
-            targetLabel: `${comm.agentName} (${comm.agentCode})`,
-            summary: `Disbursed ${formatINR(comm.commissionAmount)} (${comm.ratePercent}%) on ${comm.purchaseCode} (UTR: ${utr}).`,
-            previousValue: statusLabel(comm.status),
-            newValue: 'Paid',
-            reason,
-          });
-          showNotice(`Disbursed ${formatINR(comm.commissionAmount)} to ${comm.agentName}.`);
-          await loadAll();
-        } finally {
-          setBusyId(null);
-        }
-      },
-    });
-  };
-
-  const requestDisburseReferral = (ref: ReferralRewardRecord) => {
-    const utr = (utrInputs[ref.id] || '').trim();
-    if (utr.length < 3) {
-      setErrorBanner('Enter a UTR reference before disbursing referral bonus.');
-      return;
-    }
-    setConfirmConfig({
-      title: 'Disburse Referral Bonus',
-      description: `Confirm transfer of ${formatINR(ref.bonusAmount)} (Level ${ref.level} · ${ref.ratePercent}%) to ${ref.referrerName} using UTR ${utr}.`,
-      targetLabel: `${ref.referrerName} (${ref.referralCode}) · ${ref.purchaseCode}`,
-      previousValue: statusLabel(ref.status),
-      newValue: `Paid · ${utr}`,
-      confirmLabel: 'Confirm Bonus Payout',
-      tone: 'warning',
-      reasonPlaceholder: 'Optional transfer note...',
-      onConfirm: async (reason) => {
-        setBusyId(ref.id);
-        setErrorBanner(null);
-        try {
-          await adminDisburseReferral(ref, utr);
-          await logAuditEvent({
-            actor: profile,
-            action: 'REFERRAL_PAID',
-            category: 'finance',
-            targetId: ref.id,
-            targetLabel: `${ref.referrerName} (${ref.referralCode})`,
-            summary: `Disbursed L${ref.level} referral bonus ${formatINR(ref.bonusAmount)} for ${ref.referredName} (UTR: ${utr}).`,
-            previousValue: statusLabel(ref.status),
-            newValue: 'Paid',
-            reason,
-          });
-          showNotice(`Disbursed ${formatINR(ref.bonusAmount)} referral bonus to ${ref.referrerName}.`);
-          await loadAll();
-        } finally {
-          setBusyId(null);
-        }
-      },
-    });
-  };
+  // Active Unilevel commission & legacy settlement requests route exclusively through /api/unilevel/* (AgentManagementHub).
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -646,22 +654,23 @@ export function AdminDashboard({
   const plotAvailableCount = projectScopedPlots.filter((p) => p.status === 'available').length;
   const plotReservedCount = projectScopedPlots.filter((p) => p.status === 'reserved').length;
   const plotSoldCount = projectScopedPlots.filter((p) => p.status === 'sold').length;
-  const agentMilestoneBoard = users
-    .filter((u) => u.role === 'agent')
-    .map((agent) => {
-      const volume = purchases
-        .filter(
-          (pu) =>
-            (pu.status === 'active' || pu.status === 'completed') &&
-            (pu.agentUid === agent.uid || (agent.agentCode && pu.agentCode === agent.agentCode))
-        )
-        .reduce((sum, pu) => sum + pu.amount, 0);
-      return {
-        agent,
-        progress: computeAgentMilestoneProgress(volume),
-      };
-    })
-    .sort((a, b) => b.progress.verifiedVolume - a.progress.verifiedVolume);
+  const filteredUlCommissions = ulCommissions.filter(
+    (c) =>
+      (ulLevelFilter === 'all' || c.levelKey === ulLevelFilter) &&
+      (ulStatusFilter === 'all' || c.status === ulStatusFilter) &&
+      qMatch(
+        ulCommSearch,
+        c.transactionCode,
+        c.beneficiaryName,
+        c.beneficiaryAgentCode,
+        c.sellingAgentName,
+        c.projectName,
+        c.plotLabel,
+        c.utrReference
+      )
+  );
+  const ulDraftValidation = validateUnilevelConfig(ulConfigDraft);
+  const ulActiveTotalPct = bpsToPercent(getTotalConfigBps(unilevelConfig));
   const filteredCommissions = commissions.filter(
     (c) =>
       (commFilter === 'all' || c.status === commFilter) &&
@@ -712,12 +721,19 @@ export function AdminDashboard({
     { id: 'reminders', label: 'Reminders & Alerts', group: 'Workspace', icon: <Bell className="w-4 h-4" />, badge: adminReminders.length || undefined },
     { id: 'purchases', label: 'Purchases & Payouts', group: 'Workspace', icon: <CalendarCheck className="w-4 h-4" />, badge: pendingApprovals || undefined },
     { id: 'plots', label: 'Plot Inventory', group: 'Workspace', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'commissions', label: 'Agent Commissions', group: 'Finance & Ledger', icon: <Briefcase className="w-4 h-4" /> },
-    { id: 'agent_offers', label: 'Agent Offers & Safety', group: 'Finance & Ledger', icon: <Gift className="w-4 h-4" /> },
-    { id: 'mlm_network', label: 'Binary Tree (L/R)', group: 'Finance & Ledger', icon: <GitBranch className="w-4 h-4" /> },
-    { id: 'referrals', label: 'Referral Ledger', group: 'Finance & Ledger', icon: <Share2 className="w-4 h-4" /> },
+    { id: 'agent_overview', label: 'Agent Overview', group: 'Agent Management', icon: <LayoutGrid className="w-4 h-4" /> },
+    { id: 'agent_all', label: 'All Agents', group: 'Agent Management', icon: <Users className="w-4 h-4" /> },
+    { id: 'agent_add', label: 'Add Agent', group: 'Agent Management', icon: <UserPlus className="w-4 h-4" /> },
+    { id: 'agent_network', label: 'Sponsor Network', group: 'Agent Management', icon: <GitBranch className="w-4 h-4" /> },
+    { id: 'agent_ledger', label: 'Commission Ledger', group: 'Agent Management', icon: <Receipt className="w-4 h-4" /> },
+    { id: 'agent_payouts', label: 'Payout Management', group: 'Agent Management', icon: <Wallet className="w-4 h-4" /> },
+    { id: 'agent_kyc', label: 'KYC and Bank Verification', group: 'Agent Management', icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: 'agent_reserve', label: 'Rewards Reserve', group: 'Agent Management', icon: <Gift className="w-4 h-4" /> },
+    { id: 'agent_reports', label: 'Agent Performance Reports', group: 'Agent Management', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'agent_plan', label: 'Plan Settings', group: 'Agent Management', icon: <Settings className="w-4 h-4" /> },
+    { id: 'agent_archive', label: 'Historical Archive', group: 'Agent Management', icon: <Archive className="w-4 h-4" /> },
     { id: 'transactions', label: 'Transactions', group: 'Finance & Ledger', icon: <Receipt className="w-4 h-4" /> },
-    { id: 'users', label: 'Users & Agents', group: 'Directory & System', icon: <Users className="w-4 h-4" /> },
+    { id: 'users', label: 'Users & Roles', group: 'Directory & System', icon: <Users className="w-4 h-4" /> },
     { id: 'inquiries', label: 'Inquiries & Leads', group: 'Directory & System', icon: <MessageSquare className="w-4 h-4" /> },
     { id: 'audit_history', label: 'History & Audit Log', group: 'Directory & System', icon: <History className="w-4 h-4" /> },
     { id: 'site_media', label: 'Site Media & Projects', group: 'Directory & System', icon: <ImageIcon className="w-4 h-4" /> },
@@ -806,6 +822,8 @@ export function AdminDashboard({
           </div>
         </header>
 
+        <StagingModeBanner status={backendStatus} />
+
         {toast && (
           <div className="mx-5 lg:mx-8 mt-4 p-3.5 rounded-xl bg-[#E9F4F1] border border-[#0D6B57]/25 text-xs font-medium text-[#0D6B57]">
             {toast}
@@ -831,7 +849,7 @@ export function AdminDashboard({
                     Welcome, {profile.fullName}
                   </h1>
                   <p className="text-xs text-[#CFE0DC] mt-1.5">
-                    {profile.email} · Full authority over plot inventory, approvals, {totalPlanMonths}-month payouts, agent commissions, and {settings.referralL1Rate}% referral disbursements.
+                    {profile.email} · Full authority over plot inventory, approvals, {totalPlanMonths}-month schedules, and the 5-Level Unilevel Agent Management portal.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -912,13 +930,13 @@ export function AdminDashboard({
                     <p className="text-xs text-[#51615D]">Purchases</p>
                     <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{purchases.length} <span className="text-[11px] font-medium text-[#A67C23]">({pendingApprovals})</span></p>
                   </button>
-                  <button type="button" onClick={() => setTab('commissions')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
-                    <p className="text-xs text-[#51615D]">Commissions</p>
-                    <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{commissions.length}</p>
+                  <button type="button" onClick={() => setTab('agent_overview')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
+                    <p className="text-xs text-[#51615D]">Agent Management</p>
+                    <p className="font-mono-num text-sm font-bold text-[#0D6B57] mt-1">5-Level Unilevel</p>
                   </button>
-                  <button type="button" onClick={() => setTab('referrals')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
-                    <p className="text-xs text-[#51615D]">Referrals ({settings.referralL1Rate}%)</p>
-                    <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{referrals.length}</p>
+                  <button type="button" onClick={() => setTab('agent_archive')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
+                    <p className="text-xs text-[#51615D]">Historical Archive</p>
+                    <p className="font-mono-num text-lg font-bold text-[#0F1D1B] mt-1">{commissions.length + referrals.length}</p>
                   </button>
                   <button type="button" onClick={() => setTab('transactions')} className="p-3.5 rounded-xl bg-[#F4F6F5] hover:bg-[#E9F4F1] transition-colors text-left cursor-pointer">
                     <p className="text-xs text-[#51615D]">Transactions</p>
@@ -1131,13 +1149,27 @@ export function AdminDashboard({
                                 </button>
                               </>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => setSchedulePurchase(pu)}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#0F2438]/30 text-[#0F2438] hover:bg-[#0F2438] hover:text-white transition-colors cursor-pointer"
-                              >
-                                {pu.coolingMonths + pu.payoutMonths}-Mo Payouts
-                              </button>
+                              <>
+                                {(pu.status === 'active' || pu.status === 'completed') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPrefillPurchase(pu);
+                                      setTab('agent_ledger');
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#E9F4F1] border border-[#0D6B57]/30 text-[#0D6B57] hover:bg-[#0D6B57] hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    Register Revenue
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSchedulePurchase(pu)}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#0F2438]/30 text-[#0F2438] hover:bg-[#0F2438] hover:text-white transition-colors cursor-pointer"
+                                >
+                                  {pu.coolingMonths + pu.payoutMonths}-Mo Payouts
+                                </button>
+                              </>
                             )}
                           </td>
                         </tr>
@@ -1339,417 +1371,22 @@ export function AdminDashboard({
                 </table>
               </div>
             </div>
-          ) : tab === 'commissions' ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Agent Commissions</h2>
-                  <p className="text-xs text-[#51615D] mt-0.5">Total active/paid: {formatINR(totalCommissions)}</p>
-                </div>
-                {commissions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportToCsv(
-                        'EDR_Commissions.csv',
-                        ['Code', 'Agent', 'Agent Code', 'Purchase', 'Customer', 'Sale Amount', 'Rate %', 'Commission', 'Status', 'UTR'],
-                        filteredCommissions.map((c) => [c.commissionCode, c.agentName, c.agentCode, c.purchaseCode, c.customerName, c.saleAmount, c.ratePercent, c.commissionAmount, c.status, c.utrReference || ''])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-[#D4DBD7] bg-white hover:border-[#0D6B57] cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-[#6B7C78] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={commSearch}
-                    onChange={(e) => setCommSearch(e.target.value)}
-                    placeholder="Search agent, purchase, UTR..."
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white border border-[#DCE5E1] focus:border-[#0D6B57] focus:outline-none"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EDF2F0]">
-                  {(['all', 'pending', 'approved', 'paid', 'cancelled'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setCommFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize cursor-pointer ${
-                        commFilter === f ? 'bg-white text-[#0F1D1B] shadow-xs' : 'text-[#51615D]'
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {filteredCommissions.length === 0 ? (
-                <div className="edr-surface rounded-2xl p-10 text-center text-sm text-[#51615D]">
-                  No agent commissions match your search or filter.
-                </div>
-              ) : (
-                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className={TABLE_HEAD_ROW}>
-                        <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
-                        <th className="py-3.5 px-4">Agent</th>
-                        <th className="py-3.5 px-4">Sale · Purchase</th>
-                        <th className="py-3.5 px-4 text-right">Commission</th>
-                        <th className="py-3.5 px-4">Status</th>
-                        <th className="py-3.5 px-4">UTR Reference</th>
-                        <th className="py-3.5 px-4 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8EE]">
-                      {filteredCommissions.map((c, idx) => (
-                        <tr key={c.id} className={TABLE_ROW_ALT}>
-                          <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
-                          <td className="py-3 px-4">
-                            <p className="font-semibold text-[#0F2438]">{c.agentName}</p>
-                            <p className="text-[11px] font-mono-num text-[#8E6A1E]">{c.agentCode}</p>
-                          </td>
-                          <td className="py-3 px-4 text-xs">
-                            <p className="font-mono-num font-semibold text-[#0F2438]">{formatINR(c.saleAmount)} · {c.ratePercent}%</p>
-                            <p className="text-[#64748B]">{c.purchaseCode} · {c.customerName}</p>
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0D6B57]">{formatINR(c.commissionAmount)}</td>
-                          <td className="py-3 px-4">
-                            <span className={statusPillClass(c.status)}>{statusLabel(c.status)}</span>
-                          </td>
-                          <td className="py-3 px-4">
-                            {c.status === 'paid' ? (
-                              <span className="font-mono-num text-xs font-medium text-[#475569]">{c.utrReference}</span>
-                            ) : (
-                              <input
-                                type="text"
-                                placeholder="Enter UTR ref"
-                                value={utrInputs[c.id] || ''}
-                                onChange={(e) => setUtrInputs((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                                className="w-36 px-2.5 py-1.5 text-xs font-mono-num rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0D6B57] focus:outline-none"
-                              />
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            {c.status === 'paid' ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6B57]">
-                                <Check className="w-3.5 h-3.5" /> Paid
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={busyId === c.id}
-                                onClick={() => requestDisburseCommission(c)}
-                                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold edr-btn-gold cursor-pointer disabled:opacity-60"
-                              >
-                                Disburse
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ) : tab === 'agent_offers' ? (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-gradient-to-r from-[#0B1826] via-[#122D46] to-[#0D5244] border border-[#C9A24B]/50 p-6 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-xl">
-                <div>
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0D284]">
-                    <Trophy className="w-3.5 h-3.5" />
-                    EDR Spot Binary Plan · Guaranteed 92.75%+ Margin Guard
-                  </p>
-                  <h2 className="font-display text-2xl font-bold mt-1">
-                    No Tiers · Instant Spot Payout · Hard 2% Binary Pool
-                  </h2>
-                  <p className="text-xs text-[#CBD5E1] mt-1 max-w-2xl">
-                    Flat <strong>3.0% direct spot bonus</strong> + <strong>1.0% customer referral</strong> + <strong>2.0% capped binary pool</strong> + max <strong>1.25% pair gifts</strong> = <strong>7.25% absolute maximum payout</strong>. Your company always keeps <strong>92.75%+</strong>.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setTab('mlm_network')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/12 border border-white/25 hover:bg-white/20 text-white cursor-pointer whitespace-nowrap"
-                  >
-                    <GitBranch className="w-3.5 h-3.5 text-[#6EE7B7]" />
-                    Inspect Binary Tree (L/R)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBrochureOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold edr-btn-gold cursor-pointer whitespace-nowrap"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    Download Offers PDF
-                  </button>
-                </div>
-              </div>
-
-              {/* Official Spot Binary Sample Poster */}
-              <div className="edr-surface rounded-2xl p-5 sm:p-6 border border-[#CBD5E1] grid lg:grid-cols-12 gap-6 items-center">
-                <div className="lg:col-span-7">
-                  <div className="rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#F7F6F1]">
-                    <img
-                      src="/assets/edr-spot-binary-plan.jpg"
-                      alt="EDR GROUPS PVT LTD Spot Binary Plan Poster"
-                      className="w-full h-auto block"
-                    />
-                  </div>
-                </div>
-                <div className="lg:col-span-5 space-y-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#0D6B57]">
-                    Company-Profit Binary Model
-                  </p>
-                  <h3 className="font-display text-xl font-bold text-[#0F2438]">
-                    Flat 3% Spot + ₹2,000 / Pair Match
-                  </h3>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
-                    Every cleared spot sale unlocks immediately. Unmatched stronger leg carries forward for <strong>90 days</strong>. Monthly matching is capped at <strong>₹2,00,000 / agent</strong> inside a fixed <strong>2% Global Pool</strong>.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href="/assets/edr-spot-binary-plan.jpg"
-                      download="EDR_Spot_Binary_Plan.jpg"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F2438] hover:bg-[#1E3A5F] text-white text-xs font-semibold transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#F0D284]" />
-                      Download Binary Poster
-                    </a>
-                    <button
-                      type="button"
-                      disabled={
-                        settings.silverCommissionRate === 3 &&
-                        settings.goldCommissionRate === 3 &&
-                        settings.platinumCommissionRate === 3 &&
-                        settings.referralL1Rate === 1 &&
-                        settings.referralL2Rate === 0
-                      }
-                      onClick={() =>
-                        setConfirmConfig({
-                          title: 'Activate Flat Spot Binary Rates (3% / 1% / 0%)?',
-                          description:
-                            'Sets all partner direct spot sales to a flat 3.0%, direct customer referral (non-agent) to 1.0%, and L2 chain to 0% (replaced by the protected 2% Global Binary Pool).',
-                          confirmLabel: 'Activate Binary Rates',
-                          tone: 'success',
-                          targetLabel: 'Program Commission & Referral Rates',
-                          previousValue: `S:${settings.silverCommissionRate}% · G:${settings.goldCommissionRate}% · P:${settings.platinumCommissionRate}% · L1:${settings.referralL1Rate}% · L2:${settings.referralL2Rate}%`,
-                          newValue: 'Flat 3% Spot · Ref 1% · Binary Pool 2% max',
-                          requireReason: false,
-                          reasonPlaceholder: 'Optional note for audit trail...',
-                          onConfirm: async (reason) => {
-                            setBusyId('binary_rates');
-                            try {
-                              const updated = {
-                                ...settings,
-                                silverCommissionRate: 3,
-                                goldCommissionRate: 3,
-                                platinumCommissionRate: 3,
-                                referralL1Rate: 1,
-                                referralL2Rate: 0,
-                              };
-                              await saveProgramSettings(updated);
-                              await onSettingsRefresh();
-                              await logAuditEvent({
-                                actor: profile,
-                                action: 'SETTINGS_UPDATED',
-                                category: 'system',
-                                targetId: 'program',
-                                targetLabel: 'Program Commission & Referral Rates',
-                                summary: 'Activated Spot Binary Plan defaults (Flat 3% direct spot, 1% non-agent referral, 0% L2 deep chain).',
-                                previousValue: `S:${settings.silverCommissionRate}% G:${settings.goldCommissionRate}% P:${settings.platinumCommissionRate}% L1:${settings.referralL1Rate}% L2:${settings.referralL2Rate}%`,
-                                newValue: 'Flat 3% · Ref 1% · L2 0%',
-                                reason,
-                              });
-                              showNotice('Spot Binary rates activated (Flat 3% Spot · 1% Referral · 2% Global Binary Pool).');
-                              await loadAll();
-                            } finally {
-                              setBusyId(null);
-                            }
-                          },
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold edr-btn-primary cursor-pointer disabled:opacity-50 disabled:cursor-default whitespace-nowrap"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      {settings.silverCommissionRate === 3 &&
-                      settings.goldCommissionRate === 3 &&
-                      settings.platinumCommissionRate === 3 &&
-                      settings.referralL1Rate === 1 &&
-                      settings.referralL2Rate === 0
-                        ? 'Binary Rates Active'
-                        : 'Apply Flat 3% Binary Rates'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Guaranteed Binary Profit Math Table */}
-              <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className={TABLE_HEAD_ROW}>
-                      <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
-                      <th className="py-3.5 px-4">Pair Milestone</th>
-                      <th className="py-3.5 px-4 text-right">Total Spot Revenue</th>
-                      <th className="py-3.5 px-4 text-right">Direct (3%)</th>
-                      <th className="py-3.5 px-4 text-right">Cust. Ref (1%)</th>
-                      <th className="py-3.5 px-4 text-right">Binary Pool (2%)</th>
-                      <th className="py-3.5 px-4 text-right">Gift Cap</th>
-                      <th className="py-3.5 px-4 text-right">Max Out %</th>
-                      <th className="py-3.5 px-4 text-right">Company Keeps</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8EE]">
-                    {computeBinaryCompanyMarginRows().map((row, idx) => (
-                      <tr key={row.label} className={TABLE_ROW_ALT}>
-                        <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">
-                          {formatSno(idx)}
-                        </td>
-                        <td className="py-3 px-4 font-bold text-[#0F2438] whitespace-nowrap">{row.label}</td>
-                        <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438] whitespace-nowrap">
-                          {formatINRCompact(row.companyRevenue)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          {formatINRCompact(row.directSpotCost)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          {formatINRCompact(row.referralReserve)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs whitespace-nowrap">
-                          {formatINRCompact(row.binaryPoolCost)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs font-semibold text-[#92400E] whitespace-nowrap">
-                          {formatINRCompact(row.giftBudget)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438] whitespace-nowrap">
-                          {row.totalOutPct}%
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-num whitespace-nowrap">
-                          <span className="inline-block px-2.5 py-0.5 rounded-lg bg-[#059669] text-white text-[11px] font-bold">
-                            {row.companyKeepPct}% ({formatINRCompact(row.companyKeep)})
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Quick Profit-Lock Highlights */}
-              <div className="grid sm:grid-cols-3 gap-4">
-                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
-                  <p className="text-xs font-bold text-[#0D6B57] uppercase tracking-wider">Global Pool Lock</p>
-                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{BINARY_PLAN_CONFIG.globalBinaryPoolPct}% Max</p>
-                  <p className="text-xs text-[#64748B]">All Left/Right pair payouts auto-scale inside this fixed pool — impossible to overpay.</p>
-                </div>
-                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
-                  <p className="text-xs font-bold text-[#0369A1] uppercase tracking-wider">Per-Agent Cap</p>
-                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{formatINRCompact(BINARY_PLAN_CONFIG.monthlyAgentCap)} / mo</p>
-                  <p className="text-xs text-[#64748B]">Prevents top-ID drain while rewarding balanced teams steadily.</p>
-                </div>
-                <div className="edr-surface rounded-2xl p-5 border border-[#CBD5E1] space-y-1">
-                  <p className="text-xs font-bold text-[#92400E] uppercase tracking-wider">Strong Leg Carry</p>
-                  <p className="font-mono-num text-2xl font-extrabold text-[#0F2438]">{BINARY_PLAN_CONFIG.carryForwardDays} Days</p>
-                  <p className="text-xs text-[#64748B]">Unmatched sales wait safely on the agent’s Power Leg until paired.</p>
-                </div>
-              </div>
-
-              {/* Live Agent Qualification Leaderboard */}
-              <div className="space-y-3">
-                <h3 className="font-display text-xl font-bold text-[#0F2438]">
-                  Live Agent Qualification Leaderboard ({agentMilestoneBoard.length} Agents)
-                </h3>
-                {agentMilestoneBoard.length === 0 ? (
-                  <div className="edr-surface rounded-2xl p-8 text-center text-sm text-[#64748B]">
-                    No agents promoted yet. Promote a customer to Agent inside Users &amp; Agents to track milestones here.
-                  </div>
-                ) : (
-                  <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
-                    <table className="w-full text-left text-sm border-collapse">
-                      <thead>
-                        <tr className={TABLE_HEAD_ROW}>
-                          <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
-                          <th className="py-3.5 px-4">Agent</th>
-                          <th className="py-3.5 px-4">Current Tier</th>
-                          <th className="py-3.5 px-4 text-right">Verified Fresh Sales</th>
-                          <th className="py-3.5 px-4">Highest Gift Unlocked</th>
-                          <th className="py-3.5 px-4">Next Milestone Gap</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E2E8EE]">
-                        {agentMilestoneBoard.map(({ agent, progress }, idx) => (
-                          <tr key={agent.uid} className={TABLE_ROW_ALT}>
-                            <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">
-                              {formatSno(idx)}
-                            </td>
-                            <td className="py-3 px-4">
-                              <p className="font-semibold text-[#0F2438]">{agent.fullName}</p>
-                              <p className="text-[11px] font-mono-num text-[#8E6A1E]">{agent.agentCode || agent.referralCode}</p>
-                            </td>
-                            <td className="py-3 px-4">
-                              <span className={tierBadgeClass(agent.commissionTier)}>
-                                {agent.commissionTier} ({agent.commissionRate}%)
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0F2438]">
-                              {formatINR(progress.verifiedVolume)}
-                            </td>
-                            <td className="py-3 px-4">
-                              {progress.highestUnlocked ? (
-                                <span className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${progress.highestUnlocked.badgeClass}`}>
-                                  {progress.highestUnlocked.shortLabel}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-[#64748B]">Building ₹10L Goa goal</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-xs font-mono-num text-[#475569]">
-                              {progress.nextMilestone
-                                ? `${progress.nextMilestone.shortLabel} · ${formatINRCompact(
-                                    progress.items.find((i) => i.milestone.id === progress.nextMilestone?.id)?.remainingFreshVolume || 0
-                                  )} left`
-                                : 'All 4 Unlocked!'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Zero-Loss Policy Checklist */}
-              <div className="rounded-2xl bg-[#F8FAFC] border border-[#CBD5E1] p-5 space-y-3">
-                <h3 className="font-display text-base font-bold text-[#0F2438] inline-flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#0D6B57]" />
-                  Mandatory Zero-Loss Policy Rules (Also Printed on Internal Offers PDF)
-                </h3>
-                <ul className="grid md:grid-cols-2 gap-2 text-xs text-[#475569]">
-                  {BINARY_POLICY_RULES.map((rule, i) => (
-                    <li key={i} className="rounded-lg bg-white border border-[#E2E8EE] px-3 py-2 flex items-start gap-2">
-                      <span className="font-mono-num font-bold text-[#0D6B57] shrink-0">0{i + 1}.</span>
-                      <span>{rule}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : tab === 'mlm_network' ? (
-            <AgentMlmTree
-              mode="admin"
-              currentUser={profile}
-              settings={settings}
-              purchases={purchases}
-              referrals={referrals}
-              allUsers={users}
+          ) : (AGENT_HUB_SECTIONS as ReadonlyArray<string>).includes(tab) ? (
+            <AgentManagementHub
+              section={tab as AgentHubSection}
+              profile={profile}
+              backendStatus={backendStatus}
+              firestoreAuthorizedAgents={users.filter((u) => u.role === 'agent' || u.role === 'admin')}
+              prefillPurchase={prefillPurchase}
+              onClearPrefillPurchase={() => setPrefillPurchase(null)}
+              legacyCommissions={commissions}
+              legacyReferrals={referrals}
+              onNotify={(msg) => {
+                setErrorBanner(null);
+                showNotice(msg);
+              }}
+              onError={(msg) => setErrorBanner(msg)}
+              onNavigate={(sec) => setTab(sec)}
             />
           ) : tab === 'reminders' ? (
             <NotificationCenterModal
@@ -1771,130 +1408,6 @@ export function AdminDashboard({
                 });
               }}
             />
-          ) : tab === 'referrals' ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Referral Bonus Ledger</h2>
-                  <p className="text-xs text-[#51615D] mt-0.5">Total active/paid: {formatINR(totalReferrals)}</p>
-                </div>
-                {referrals.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportToCsv(
-                        'EDR_Referrals.csv',
-                        ['Referrer', 'Referral Code', 'Referred Buyer', 'Purchase', 'Level', 'Rate %', 'Bonus', 'Status', 'UTR'],
-                        filteredReferrals.map((r) => [r.referrerName, r.referralCode, r.referredName, r.purchaseCode, `L${r.level}`, r.ratePercent, r.bonusAmount, r.status, r.utrReference || ''])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border border-[#D4DBD7] bg-white hover:border-[#0D6B57] cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export CSV
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-[#6B7C78] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={refSearch}
-                    onChange={(e) => setRefSearch(e.target.value)}
-                    placeholder="Search referrer, buyer, code, UTR..."
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white border border-[#DCE5E1] focus:border-[#0D6B57] focus:outline-none"
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#EDF2F0]">
-                  {(['all', 'pending', 'approved', 'paid', 'cancelled'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setRefFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize cursor-pointer ${
-                        refFilter === f ? 'bg-white text-[#0F1D1B] shadow-xs' : 'text-[#51615D]'
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {filteredReferrals.length === 0 ? (
-                <div className="edr-surface rounded-2xl p-10 text-center text-sm text-[#51615D]">
-                  No referral rewards match your search or filter.
-                </div>
-              ) : (
-                <div className="edr-surface rounded-2xl overflow-hidden overflow-x-auto border border-[#CBD5E1]">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead>
-                      <tr className={TABLE_HEAD_ROW}>
-                        <th className="py-3.5 px-3 text-center text-[#E8C675] w-14">S.No</th>
-                        <th className="py-3.5 px-4">Referrer</th>
-                        <th className="py-3.5 px-4">Referred Buyer</th>
-                        <th className="py-3.5 px-4">Level</th>
-                        <th className="py-3.5 px-4 text-right">Bonus</th>
-                        <th className="py-3.5 px-4">Status</th>
-                        <th className="py-3.5 px-4">UTR</th>
-                        <th className="py-3.5 px-4 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8EE]">
-                      {filteredReferrals.map((r, idx) => (
-                        <tr key={r.id} className={TABLE_ROW_ALT}>
-                          <td className="py-3 px-3 text-center font-mono-num text-xs font-semibold text-[#64748B]">{formatSno(idx)}</td>
-                          <td className="py-3 px-4">
-                            <p className="font-semibold text-[#0F2438]">{r.referrerName}</p>
-                            <p className="text-[11px] font-mono-num text-[#0D6B57]">{r.referralCode}</p>
-                          </td>
-                          <td className="py-3 px-4 text-xs text-[#4E5E6E]">
-                            {r.referredName} <span className="font-mono-num text-[#64748B]">({r.purchaseCode})</span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-mono-num font-semibold bg-[#FBF3DC] text-[#8E6A1E] border border-[#C9A24B]/50">
-                              L{r.level} · {r.ratePercent}%
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono-num font-bold text-[#0D6B57]">{formatINR(r.bonusAmount)}</td>
-                          <td className="py-3 px-4">
-                            <span className={statusPillClass(r.status)}>{statusLabel(r.status)}</span>
-                          </td>
-                          <td className="py-3 px-4">
-                            {r.status === 'paid' ? (
-                              <span className="font-mono-num text-xs text-[#475569]">{r.utrReference}</span>
-                            ) : (
-                              <input
-                                type="text"
-                                placeholder="Enter UTR ref"
-                                value={utrInputs[r.id] || ''}
-                                onChange={(e) => setUtrInputs((prev) => ({ ...prev, [r.id]: e.target.value }))}
-                                className="w-36 px-2.5 py-1.5 text-xs font-mono-num rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0D6B57] focus:outline-none"
-                              />
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            {r.status === 'paid' ? (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D6B57]">
-                                <Check className="w-3.5 h-3.5" /> Paid
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={busyId === r.id}
-                                onClick={() => requestDisburseReferral(r)}
-                                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold edr-btn-gold cursor-pointer disabled:opacity-60"
-                              >
-                                Disburse
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
           ) : tab === 'users' ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1967,61 +1480,33 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              {/* How Silver · Gold · Platinum Tiers Work Guide */}
+              {/* Single Source of Truth: 5-Level Unilevel Plan Notice */}
               <div className="rounded-2xl overflow-hidden border border-[#CBD5E1] bg-white shadow-sm">
                 <div className="bg-gradient-to-r from-[#0F2438] via-[#132C44] to-[#0E3F39] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Award className="w-4 h-4 text-[#E8C675]" />
                     <h3 className="text-xs sm:text-sm font-bold tracking-wide">
-                      How Silver · Gold · Platinum Agent Tiers Work
+                      Active Compensation Plan: 5-Level Unilevel (Single Source of Truth)
                     </h3>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setTab('settings')}
+                    onClick={() => setTab('agent_all')}
                     className="text-[11px] font-semibold text-[#F0D284] hover:underline cursor-pointer"
                   >
-                    Edit rates in Program Settings →
+                    Sync &amp; Manage in Agent Management →
                   </button>
                 </div>
-                <div className="grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E2E8EE]">
-                  {[
-                    {
-                      name: 'Silver Tier',
-                      rate: `${settings.silverCommissionRate}%`,
-                      badge: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
-                      desc: 'Default entry tier for newly promoted Agents. Earned on every approved booking assisted with their Agent Code.',
-                      example: `₹10L sale → ${formatINR(Math.round((1000000 * settings.silverCommissionRate) / 100))}`,
-                    },
-                    {
-                      name: 'Gold Tier',
-                      rate: `${settings.goldCommissionRate}%`,
-                      badge: 'bg-[#FBF3DC] text-[#8E6A1E] border-[#C9A24B]/60',
-                      desc: 'Growth partner tier for consistent closers & regional leads. Higher sales commission rate synced automatically.',
-                      example: `₹10L sale → ${formatINR(Math.round((1000000 * settings.goldCommissionRate) / 100))}`,
-                    },
-                    {
-                      name: 'Platinum Tier',
-                      rate: `${settings.platinumCommissionRate}%`,
-                      badge: 'bg-[#0F2438] text-[#E8C675] border-[#0F2438]',
-                      desc: 'Executive channel-partner tier for top-performing agencies and NRI investment desks.',
-                      example: `₹10L sale → ${formatINR(Math.round((1000000 * settings.platinumCommissionRate) / 100))}`,
-                    },
-                  ].map((tier) => (
-                    <div key={tier.name} className="p-4 space-y-2 bg-white hover:bg-[#F8FAFC] transition-colors">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${tier.badge}`}>
-                          {tier.name}
-                        </span>
-                        <span className="font-mono-num text-lg font-bold text-[#0F2438]">{tier.rate}</span>
-                      </div>
-                      <p className="text-xs text-[#4E5E6E] leading-relaxed">{tier.desc}</p>
-                      <p className="text-[11px] font-mono-num font-semibold text-[#0D6B57]">{tier.example}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="px-5 py-2.5 bg-[#F4F6F8] border-t border-[#E2E8EE] text-[11px] text-[#4E5E6E]">
-                  <strong className="text-[#0F2438]">Note:</strong> Agent tier % only applies when a user is promoted to <strong>Agent</strong> and their Agent Code is tagged on an approved purchase. Every Customer &amp; Agent also keeps their separate <strong>Referral Code</strong> (L1: <span className="font-mono-num font-semibold text-[#0D6B57]">{settings.referralL1Rate}%</span> · L2: <span className="font-mono-num font-semibold text-[#0D6B57]">{settings.referralL2Rate}%</span>).
+                <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#334155]">
+                  <p className="leading-relaxed">
+                    All active agent compensation runs exclusively on the <strong className="text-[#0F2438]">5-Level Unilevel Plan</strong> (Direct <strong className="font-mono-num">4.00%</strong> · L1 <strong className="font-mono-num">1.50%</strong> · L2 <strong className="font-mono-num">1.00%</strong> · L3 <strong className="font-mono-num">0.75%</strong> · L4 <strong className="font-mono-num">0.50%</strong> · L5 <strong className="font-mono-num">0.25%</strong> · Rewards Reserve <strong className="font-mono-num">2.00%</strong> = <strong className="font-mono-num">10.00%</strong> max of verified eligible collected company revenue). Legacy Silver/Gold/Platinum tiers are retired and preserved read-only inside <strong>Historical Archive</strong>.
+                  </p>
+                  <div className="shrink-0 font-mono-num text-right">
+                    <p className="text-[11px] text-[#64748B]">Authorized in Users &amp; Roles</p>
+                    <p className="text-lg font-bold text-[#0D6B57]">
+                      {users.filter((u) => u.role === 'agent' || u.role === 'admin').length} accounts
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -2113,55 +1598,17 @@ export function AdminDashboard({
                             </select>
                           )}
                         </td>
-                        <td className="py-3 px-4 space-y-1">
-                          <span className={tierBadgeClass(u.commissionTier)}>{u.commissionTier.toUpperCase()}</span>
-                          <div>
-                            <select
-                              value={u.commissionTier}
-                              onChange={(e) => {
-                                const nextTier = e.target.value as CommissionTier;
-                                if (nextTier === u.commissionTier) return;
-                                const nextRate = getTierRate(nextTier, settings);
-                                setConfirmConfig({
-                                  title: 'Update Commission Tier',
-                                  description: `Update ${u.fullName}'s commission tier. Future approved sales tagged with their Agent Code will use the new rate automatically.`,
-                                  targetLabel: `${u.fullName} (${u.email})`,
-                                  previousValue: `${u.commissionTier.toUpperCase()} (${u.commissionRate}%)`,
-                                  newValue: `${nextTier.toUpperCase()} (${nextRate}%)`,
-                                  confirmLabel: 'Confirm Tier Change',
-                                  tone: 'warning',
-                                  reasonPlaceholder: 'e.g., Upgraded after 3 closed bookings...',
-                                  onConfirm: async (reason) => {
-                                    setErrorBanner(null);
-                                    await adminUpdateUserTierOrRole(u, {
-                                      commissionTier: nextTier,
-                                      commissionRate: nextRate,
-                                    });
-                                    await logAuditEvent({
-                                      actor: profile,
-                                      action: 'TIER_CHANGED',
-                                      category: 'users',
-                                      targetId: u.uid,
-                                      targetLabel: `${u.fullName} (${u.email})`,
-                                      summary: `Changed commission tier from ${u.commissionTier} (${u.commissionRate}%) to ${nextTier} (${nextRate}%).`,
-                                      previousValue: `${u.commissionTier.toUpperCase()} (${u.commissionRate}%)`,
-                                      newValue: `${nextTier.toUpperCase()} (${nextRate}%)`,
-                                      reason,
-                                    });
-                                    showNotice(`Updated ${u.fullName} to ${nextTier} tier (${nextRate}%).`);
-                                    await loadAll();
-                                  },
-                                });
-                              }}
-                              className="px-2 py-1 text-[11px] rounded-lg border border-[#CBD5E1] bg-white capitalize mt-0.5"
-                            >
-                              <option value="silver">Silver ({settings.silverCommissionRate}%)</option>
-                              <option value="gold">Gold ({settings.goldCommissionRate}%)</option>
-                              <option value="platinum">Platinum ({settings.platinumCommissionRate}%)</option>
-                            </select>
-                          </div>
+                        <td className="py-3 px-4 space-y-0.5">
+                          <span className="text-xs font-semibold text-[#0D6B57]">
+                            {u.role === 'customer' ? 'Customer (No Commission)' : '5-Level Unilevel'}
+                          </span>
+                          <p className="text-[10px] text-[#64748B]">
+                            Legacy tag: {u.commissionTier.toUpperCase()} (archived)
+                          </p>
                         </td>
-                        <td className="py-3 px-4 text-right font-mono-num text-xs font-bold text-[#0F2438]">{u.commissionRate}%</td>
+                        <td className="py-3 px-4 text-right font-mono-num text-xs font-semibold text-[#475569]">
+                          {u.role === 'customer' ? '—' : '4.00% Direct'}
+                        </td>
                         <td className="py-3 px-4 whitespace-nowrap space-y-1.5">
                           <div>
                             <span className={statusPillClass(u.status === 'active' ? 'active' : 'suspended')}>
@@ -2698,26 +2145,25 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-3 gap-4 pt-4 border-t border-[#E2E6E4]">
-                <div>
-                  <label className="block text-xs font-medium mb-1">Silver Agent %</label>
-                  <input type="number" step="0.1" value={stForm.silverCommissionRate} onChange={(e) => setStForm({ ...stForm, silverCommissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm font-mono-num border border-[#D4DBD7]" />
+              <div className="pt-4 border-t border-[#E2E6E4] space-y-3">
+                <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#0F2438]">Commission Rates Managed via Trusted Backend</p>
+                    <p className="text-[#475569] mt-0.5">
+                      Legacy Silver, Gold, Platinum, and L1/L2 referral inputs are retired. Manage the active 5-Level Unilevel Plan with version history and maker-checker approval inside Plan Settings.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('agent_plan')}
+                    className="px-3.5 py-2 rounded-xl bg-[#0F2438] text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Open Plan Settings →
+                  </button>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">Gold Agent %</label>
-                  <input type="number" step="0.1" value={stForm.goldCommissionRate} onChange={(e) => setStForm({ ...stForm, goldCommissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm font-mono-num border border-[#D4DBD7]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">Platinum Agent %</label>
-                  <input type="number" step="0.1" value={stForm.platinumCommissionRate} onChange={(e) => setStForm({ ...stForm, platinumCommissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm font-mono-num border border-[#D4DBD7]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">Referral Level 1 %</label>
-                  <input type="number" step="0.1" value={stForm.referralL1Rate} onChange={(e) => setStForm({ ...stForm, referralL1Rate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm font-mono-num border border-[#D4DBD7]" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">Referral Level 2 %</label>
-                  <input type="number" step="0.1" value={stForm.referralL2Rate} onChange={(e) => setStForm({ ...stForm, referralL2Rate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm font-mono-num border border-[#D4DBD7]" />
+                <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
+                  <strong>Cashback &amp; Investment Programs Gate:</strong> Live cashback/return schedule generation is currently{' '}
+                  <strong>{backendStatus?.cashbackLiveEnabled ? 'ENABLED' : 'DISABLED (Pending Legal Approval)'}</strong>. Existing signed historical customer agreements remain preserved.
                 </div>
               </div>
 
@@ -2853,7 +2299,7 @@ export function AdminDashboard({
         settings={settings}
         plots={plots}
         allowAgentOffersPage
-        defaultIncludeAgentOffers={tab === 'agent_offers'}
+        defaultIncludeAgentOffers={(AGENT_HUB_SECTIONS as ReadonlyArray<string>).includes(tab)}
       />
     </div>
   );

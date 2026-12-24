@@ -87,10 +87,10 @@ export function buildInviteMessage(params: {
     `Use referral code: ${params.referralCode}\n` +
     `Register here: ${params.shareUrl}\n\n` +
     `• Inspect 740 plots in 3D with exact measurements\n` +
-    `• Earn ${params.l1Rate}% direct referral reward on approved bookings\n` +
+    `• Transparent verified booking & title documentation\n` +
     `• Free family & NRI site visits\n\n` +
     `Advisory Desk: +91 91602 32405`;
-  const sms = `EDR GROUPS invite from ${params.senderName}! Code: ${params.referralCode}. Explore 740 approved plots & ${params.l1Rate}% referral: ${params.shareUrl}`;
+  const sms = `EDR GROUPS invite from ${params.senderName}! Code: ${params.referralCode}. Explore 740 approved plots & book a site visit: ${params.shareUrl}`;
   return { subject, message, sms };
 }
 
@@ -156,7 +156,7 @@ export function buildAdminReminders(params: {
       });
     });
 
-  // 2. Approved agent commissions ready to disburse
+  // 2. Historical legacy agent commissions requiring audited settlement review
   params.commissions
     .filter((c) => c.status === 'approved')
     .forEach((c) => {
@@ -165,23 +165,23 @@ export function buildAdminReminders(params: {
         id: `adm_com_${c.id}`,
         category: 'payouts',
         priority: 'high',
-        title: `Commission Ready · ${c.agentName}`,
-        subtitle: `${c.commissionCode} · ${c.ratePercent}% on ${c.purchaseCode} (${c.customerName})`,
+        title: `Historical Archive Settlement · ${c.agentName}`,
+        subtitle: `Legacy ${c.commissionCode} (${c.purchaseCode}) — review via maker-checker in Historical Archive`,
         recipientName: c.agentName,
         recipientPhone: ag?.phone,
         recipientEmail: ag?.email,
-        emailSubject: `EDR GROUPS Commission Approved — ${c.commissionCode}`,
+        emailSubject: `EDR GROUPS Historical Record Review — ${c.commissionCode}`,
         message:
           `Hello ${c.agentName},\n\n` +
-          `Your agent commission (${c.commissionCode}) of ${formatINR(c.commissionAmount)} (${c.ratePercent}%) for ${c.customerName}'s booking (${c.purchaseCode}) is approved and queued for disbursement.\n\n` +
-          `Please ensure your bank/UPI details are up to date in your Agent Portal.\n— EDR GROUPS PVT LTD`,
-        smsMessage: `EDR GROUPS: Commission ${c.commissionCode} of ${formatINR(c.commissionAmount)} is approved & queued. Verify bank/UPI in your Agent Portal.`,
+          `Your historical commission record (${c.commissionCode}) of ${formatINR(c.commissionAmount)} for ${c.purchaseCode} is preserved in our Historical Archive and queued for separate audited settlement review.\n\n` +
+          `Active partner commissions run exclusively under the 5-Level Unilevel Plan.\n— EDR GROUPS PVT LTD`,
+        smsMessage: `EDR GROUPS: Historical record ${c.commissionCode} (${formatINR(c.commissionAmount)}) is preserved for separate audited settlement review.`,
         amountLabel: formatINRCompact(c.commissionAmount),
         dateLabel: formatDateLabel(c.createdAt),
       });
     });
 
-  // 3. Approved referral bonuses ready to disburse
+  // 3. Historical legacy referral records requiring audited settlement review
   params.referrals
     .filter((r) => r.status === 'approved')
     .forEach((r) => {
@@ -190,17 +190,17 @@ export function buildAdminReminders(params: {
         id: `adm_ref_${r.id}`,
         category: 'referrals',
         priority: 'high',
-        title: `L${r.level} Referral Payout · ${r.referrerName}`,
-        subtitle: `${r.ratePercent}% from ${r.referredName} (${r.purchaseCode})`,
+        title: `Historical Referral Review · ${r.referrerName}`,
+        subtitle: `Archived legacy record (${r.purchaseCode}) — settle only via maker-checker`,
         recipientName: r.referrerName,
         recipientPhone: refUser?.phone,
         recipientEmail: refUser?.email,
-        emailSubject: `EDR GROUPS Referral Reward Approved — ${r.purchaseCode}`,
+        emailSubject: `EDR GROUPS Historical Referral Review — ${r.purchaseCode}`,
         message:
           `Hello ${r.referrerName},\n\n` +
-          `Congratulations! Your Level ${r.level} referral reward of ${formatINR(r.bonusAmount)} (${r.ratePercent}%) from ${r.referredName}'s plot booking (${r.purchaseCode}) is approved and ready for payout.\n\n` +
-          `Thank you for growing the EDR GROUPS family!\n— EDR GROUPS PVT LTD`,
-        smsMessage: `EDR GROUPS: Your L${r.level} referral bonus of ${formatINR(r.bonusAmount)} from ${r.referredName} is approved!`,
+          `Your historical referral record of ${formatINR(r.bonusAmount)} from ${r.purchaseCode} is preserved read-only in our Historical Archive for separate authorized settlement review.\n\n` +
+          `Legacy referral percentages are retired for new bookings.\n— EDR GROUPS PVT LTD`,
+        smsMessage: `EDR GROUPS: Historical referral record (${formatINR(r.bonusAmount)}) is preserved for authorized settlement review.`,
         amountLabel: formatINRCompact(r.bonusAmount),
         dateLabel: formatDateLabel(r.createdAt),
       });

@@ -1050,21 +1050,21 @@ export function PlotMasterplan3D({
               </div>
             </dl>
 
-            {/* Optional Limited-Time Cashback Preview */}
+            {/* Active Plan & Legal Gate Notice */}
             <div className="rounded-xl p-3 bg-gradient-to-br from-[#F4F7FA] to-[#ECF5F2] border border-[#CBD9D5] space-y-1.5 text-[11.5px]">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#0D6B57]">
-                Optional 100% Return Plan (Limited-Time Offer)
+                Illustrative Preview (Subject to Legal Approval)
               </p>
               <div className="flex justify-between">
-                <span className="text-[#4E5E6E]">Monthly Payout (×24)</span>
+                <span className="text-[#4E5E6E]">Illustrative Monthly (×24)</span>
                 <span className="font-mono-num font-bold text-[#0D6B57]">
                   {formatINR(cashback.monthlyCashback, true)}
                 </span>
               </div>
               <div className="flex justify-between pt-1.5 border-t border-[#DCE5E2]">
-                <span className="text-[#4E5E6E]">Open 2% Referral Bonus</span>
-                <span className="font-mono-num font-bold text-[#8E6A1E]">
-                  {formatINR(cashback.referralBonus2Pct, true)}
+                <span className="text-[#4E5E6E]">Active Agent Plan</span>
+                <span className="font-mono-num font-bold text-[#0F2438]">
+                  5-Level Unilevel (Max 10% of revenue)
                 </span>
               </div>
             </div>

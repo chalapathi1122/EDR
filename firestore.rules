@@ -408,6 +408,250 @@ service cloud.firestore {
       data.updatedAt == request.time;
     }
 
+    function isValidUnilevelSettings(data) {
+      return data.keys().hasAll([
+        'planName', 'planActive', 'directAgentRate', 'level1Rate',
+        'level2Rate', 'level3Rate', 'level4Rate', 'level5Rate',
+        'rewardsReserveRate', 'version', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'planName', 'planActive', 'directAgentRate', 'level1Rate',
+        'level2Rate', 'level3Rate', 'level4Rate', 'level5Rate',
+        'rewardsReserveRate', 'tdsEnabled', 'tdsRatePercent',
+        'requireKycForPayout', 'version', 'updatedByUid', 'updatedAt'
+      ]) &&
+      data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 100 &&
+      data.planActive is bool &&
+      data.directAgentRate is number && data.directAgentRate >= 0 && data.directAgentRate <= 25 &&
+      data.level1Rate is number && data.level1Rate >= 0 && data.level1Rate <= 25 &&
+      data.level2Rate is number && data.level2Rate >= 0 && data.level2Rate <= 25 &&
+      data.level3Rate is number && data.level3Rate >= 0 && data.level3Rate <= 25 &&
+      data.level4Rate is number && data.level4Rate >= 0 && data.level4Rate <= 25 &&
+      data.level5Rate is number && data.level5Rate >= 0 && data.level5Rate <= 25 &&
+      data.rewardsReserveRate is number && data.rewardsReserveRate >= 0 && data.rewardsReserveRate <= 25 &&
+      (data.directAgentRate + data.level1Rate + data.level2Rate + data.level3Rate + data.level4Rate + data.level5Rate + data.rewardsReserveRate) <= 100 &&
+      (!('tdsEnabled' in data) || data.tdsEnabled is bool) &&
+      (!('tdsRatePercent' in data) || (data.tdsRatePercent is number && data.tdsRatePercent >= 0 && data.tdsRatePercent <= 30)) &&
+      (!('requireKycForPayout' in data) || data.requireKycForPayout is bool) &&
+      data.version is number && data.version >= 1 &&
+      isValidOptString(data, 'updatedByUid', 128) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUnilevelPlanVersion(data) {
+      return data.keys().hasAll([
+        'version', 'planName', 'planActive', 'directAgentRate', 'level1Rate',
+        'level2Rate', 'level3Rate', 'level4Rate', 'level5Rate',
+        'rewardsReserveRate', 'tdsEnabled', 'tdsRatePercent',
+        'requireKycForPayout', 'totalBps', 'updatedByUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'version', 'planName', 'planActive', 'directAgentRate', 'level1Rate',
+        'level2Rate', 'level3Rate', 'level4Rate', 'level5Rate',
+        'rewardsReserveRate', 'tdsEnabled', 'tdsRatePercent',
+        'requireKycForPayout', 'totalBps', 'updatedByUid', 'createdAt'
+      ]) &&
+      data.version is number && data.version >= 1 &&
+      data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 100 &&
+      data.planActive is bool &&
+      data.directAgentRate is number && data.directAgentRate >= 0 && data.directAgentRate <= 25 &&
+      data.level1Rate is number && data.level1Rate >= 0 && data.level1Rate <= 25 &&
+      data.level2Rate is number && data.level2Rate >= 0 && data.level2Rate <= 25 &&
+      data.level3Rate is number && data.level3Rate >= 0 && data.level3Rate <= 25 &&
+      data.level4Rate is number && data.level4Rate >= 0 && data.level4Rate <= 25 &&
+      data.level5Rate is number && data.level5Rate >= 0 && data.level5Rate <= 25 &&
+      data.rewardsReserveRate is number && data.rewardsReserveRate >= 0 && data.rewardsReserveRate <= 25 &&
+      data.tdsEnabled is bool &&
+      data.tdsRatePercent is number && data.tdsRatePercent >= 0 && data.tdsRatePercent <= 30 &&
+      data.requireKycForPayout is bool &&
+      data.totalBps is number && data.totalBps >= 0 && data.totalBps <= 10000 &&
+      isValidId(data.updatedByUid) &&
+      data.createdAt == request.time;
+    }
+
+    function isValidUnilevelTransaction(data) {
+      return data.keys().hasAll([
+        'transactionCode', 'customerName', 'projectName', 'plotLabel',
+        'propertyValue', 'eligibleRevenueCollected', 'eligibleRevenuePaise',
+        'sellingAgentUid', 'sellingAgentCode', 'sellingAgentName',
+        'paymentReference', 'status', 'commissionGenerated', 'planVersion',
+        'totalAllocatedAmount', 'totalAllocatedPaise', 'createdByUid',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'transactionCode', 'sourcePurchaseId', 'customerName', 'projectName',
+        'plotLabel', 'propertyValue', 'eligibleRevenueCollected', 'eligibleRevenuePaise',
+        'refundedRevenueAmount', 'refundedRevenuePaise', 'refundSequence',
+        'sellingAgentUid', 'sellingAgentCode', 'sellingAgentName',
+        'paymentReference', 'status', 'commissionGenerated', 'planVersion',
+        'totalAllocatedAmount', 'totalAllocatedPaise', 'notes', 'reversalReason',
+        'completedAt', 'reversedAt', 'createdByUid', 'createdAt', 'updatedAt'
+      ]) &&
+      data.transactionCode is string && data.transactionCode.size() >= 3 && data.transactionCode.size() <= 40 &&
+      isValidOptString(data, 'sourcePurchaseId', 128) &&
+      data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+      data.projectName is string && data.projectName.size() <= 120 &&
+      data.plotLabel is string && data.plotLabel.size() <= 160 &&
+      data.propertyValue is number && data.propertyValue >= 0 && data.propertyValue <= 1000000000 &&
+      data.eligibleRevenueCollected is number && data.eligibleRevenueCollected > 0 && data.eligibleRevenueCollected <= 1000000000 &&
+      data.eligibleRevenuePaise is string && data.eligibleRevenuePaise.size() >= 1 && data.eligibleRevenuePaise.size() <= 30 &&
+      (!('refundedRevenueAmount' in data) || (data.refundedRevenueAmount is number && data.refundedRevenueAmount >= 0 && data.refundedRevenueAmount <= data.eligibleRevenueCollected)) &&
+      isValidOptString(data, 'refundedRevenuePaise', 30) &&
+      (!('refundSequence' in data) || (data.refundSequence is number && data.refundSequence >= 0 && data.refundSequence <= 1000)) &&
+      isValidId(data.sellingAgentUid) &&
+      data.sellingAgentCode is string && data.sellingAgentCode.size() <= 32 &&
+      data.sellingAgentName is string && data.sellingAgentName.size() <= 120 &&
+      data.paymentReference is string && data.paymentReference.size() <= 100 &&
+      data.status in ['pending', 'completed', 'partially_refunded', 'refunded', 'cancelled'] &&
+      data.commissionGenerated is bool &&
+      data.planVersion is number && data.planVersion >= 1 &&
+      data.totalAllocatedAmount is number && data.totalAllocatedAmount >= 0 && data.totalAllocatedAmount <= data.eligibleRevenueCollected &&
+      data.totalAllocatedPaise is string && data.totalAllocatedPaise.size() >= 1 && data.totalAllocatedPaise.size() <= 30 &&
+      isValidOptString(data, 'notes', 500) &&
+      isValidOptString(data, 'reversalReason', 300) &&
+      isValidOptString(data, 'completedAt', 40) &&
+      isValidOptString(data, 'reversedAt', 40) &&
+      isValidId(data.createdByUid) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUnilevelCommission(data) {
+      return data.keys().hasAll([
+        'idempotencyKey', 'transactionId', 'transactionCode',
+        'beneficiaryUid', 'beneficiaryAgentCode', 'beneficiaryName',
+        'sellingAgentUid', 'sellingAgentCode', 'sellingAgentName',
+        'projectName', 'plotLabel', 'levelKey', 'level', 'levelLabel',
+        'eligibleRevenuePaise', 'eligibleRevenueAmount', 'rateBps',
+        'ratePercent', 'commissionPaise', 'commissionAmount',
+        'status', 'isReversal', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'idempotencyKey', 'transactionId', 'transactionCode',
+        'beneficiaryUid', 'beneficiaryAgentCode', 'beneficiaryName',
+        'sellingAgentUid', 'sellingAgentCode', 'sellingAgentName',
+        'projectName', 'plotLabel', 'levelKey', 'level', 'levelLabel',
+        'eligibleRevenuePaise', 'eligibleRevenueAmount', 'rateBps',
+        'ratePercent', 'commissionPaise', 'commissionAmount',
+        'planVersion', 'rateSnapshot',
+        'status', 'isReversal', 'isPartialRefund', 'reversedFromId', 'reversalReason',
+        'recoveryStatus', 'recoveryBalancePaise', 'recoveryNote', 'recoveredAt',
+        'grossPaise', 'tdsRateBps', 'tdsPaise', 'netPayablePaise', 'netPayableAmount', 'payoutBatchMonth',
+        'utrReference', 'approvedByUid', 'approvedAt', 'paidAt',
+        'reversedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      data.idempotencyKey is string && data.idempotencyKey.size() >= 3 && data.idempotencyKey.size() <= 128 &&
+      isValidId(data.transactionId) &&
+      data.transactionCode is string && data.transactionCode.size() <= 40 &&
+      isValidId(data.beneficiaryUid) &&
+      data.beneficiaryAgentCode is string && data.beneficiaryAgentCode.size() <= 32 &&
+      data.beneficiaryName is string && data.beneficiaryName.size() <= 120 &&
+      isValidId(data.sellingAgentUid) &&
+      data.sellingAgentCode is string && data.sellingAgentCode.size() <= 32 &&
+      data.sellingAgentName is string && data.sellingAgentName.size() <= 120 &&
+      data.projectName is string && data.projectName.size() <= 120 &&
+      data.plotLabel is string && data.plotLabel.size() <= 160 &&
+      data.levelKey in ['direct', 'L1', 'L2', 'L3', 'L4', 'L5', 'rewards'] &&
+      data.level in [-1, 0, 1, 2, 3, 4, 5] &&
+      data.levelLabel is string && data.levelLabel.size() <= 80 &&
+      data.eligibleRevenuePaise is string && data.eligibleRevenuePaise.size() <= 30 &&
+      data.eligibleRevenueAmount is number && data.eligibleRevenueAmount > 0 && data.eligibleRevenueAmount <= 1000000000 &&
+      data.rateBps is number && data.rateBps >= 0 && data.rateBps <= 2500 &&
+      data.ratePercent is number && data.ratePercent >= 0 && data.ratePercent <= 25 &&
+      data.commissionPaise is string && data.commissionPaise.size() <= 30 &&
+      data.commissionAmount is number && data.commissionAmount >= -1000000000 && data.commissionAmount <= 1000000000 &&
+      (!('planVersion' in data) || (data.planVersion is number && data.planVersion >= 1)) &&
+      (!('rateSnapshot' in data) || data.rateSnapshot is map) &&
+      data.status in ['pending', 'approved', 'paid', 'rejected', 'reversed'] &&
+      data.isReversal is bool &&
+      (!('isPartialRefund' in data) || data.isPartialRefund is bool) &&
+      isValidOptString(data, 'reversedFromId', 128) &&
+      isValidOptString(data, 'reversalReason', 300) &&
+      (!('recoveryStatus' in data) || data.recoveryStatus in ['not_applicable', 'recovery_due', 'recovered']) &&
+      isValidOptString(data, 'recoveryBalancePaise', 30) &&
+      isValidOptString(data, 'recoveryNote', 300) &&
+      isValidOptString(data, 'recoveredAt', 40) &&
+      isValidOptString(data, 'grossPaise', 30) &&
+      (!('tdsRateBps' in data) || (data.tdsRateBps is number && data.tdsRateBps >= 0 && data.tdsRateBps <= 3000)) &&
+      isValidOptString(data, 'tdsPaise', 30) &&
+      isValidOptString(data, 'netPayablePaise', 30) &&
+      (!('netPayableAmount' in data) || (data.netPayableAmount is number && data.netPayableAmount >= 0 && data.netPayableAmount <= 1000000000)) &&
+      isValidOptString(data, 'payoutBatchMonth', 10) &&
+      isValidOptString(data, 'utrReference', 100) &&
+      isValidOptString(data, 'approvedByUid', 128) &&
+      isValidOptString(data, 'approvedAt', 40) &&
+      isValidOptString(data, 'paidAt', 40) &&
+      isValidOptString(data, 'reversedAt', 40) &&
+      (data.levelKey != 'rewards' || (data.beneficiaryUid == 'REWARDS_RESERVE' && data.status != 'paid')) &&
+      data.createdAt is timestamp &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUnilevelStatusTransition(fromStatus, toStatus) {
+      return fromStatus == toStatus ||
+        (fromStatus == 'pending' && toStatus in ['approved', 'rejected', 'reversed']) ||
+        (fromStatus == 'approved' && toStatus in ['paid', 'rejected', 'reversed']) ||
+        (fromStatus == 'paid' && toStatus == 'reversed');
+    }
+
+    function isValidUnilevelUtrLock(data) {
+      return data.keys().hasAll([
+        'utrKey', 'utrDisplay', 'commissionId', 'transactionId',
+        'beneficiaryUid', 'netPayablePaise', 'recordedByUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'utrKey', 'utrDisplay', 'commissionId', 'transactionId',
+        'beneficiaryUid', 'netPayablePaise', 'recordedByUid', 'createdAt'
+      ]) &&
+      data.utrKey is string && data.utrKey.size() >= 4 && data.utrKey.size() <= 100 &&
+      data.utrDisplay is string && data.utrDisplay.size() >= 4 && data.utrDisplay.size() <= 100 &&
+      isValidId(data.commissionId) &&
+      isValidId(data.transactionId) &&
+      isValidId(data.beneficiaryUid) &&
+      data.netPayablePaise is string && data.netPayablePaise.size() >= 1 && data.netPayablePaise.size() <= 30 &&
+      isValidId(data.recordedByUid) &&
+      data.createdAt == request.time;
+    }
+
+    function isValidAgentCompliance(data) {
+      return data.keys().hasAll([
+        'uid', 'agentCode', 'fullName', 'kycStatus', 'bankVerified', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'agentCode', 'fullName', 'panMasked', 'panLast4',
+        'kycStatus', 'bankAccountName', 'bankAccountLast4', 'bankIfsc',
+        'bankVerified', 'tdsOverrideRatePercent', 'reviewNote',
+        'reviewedByUid', 'reviewedAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.agentCode is string && data.agentCode.size() >= 1 && data.agentCode.size() <= 32 &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      isValidOptString(data, 'panMasked', 20) &&
+      isValidOptString(data, 'panLast4', 4) &&
+      data.kycStatus in ['not_submitted', 'pending_review', 'verified', 'rejected'] &&
+      isValidOptString(data, 'bankAccountName', 120) &&
+      isValidOptString(data, 'bankAccountLast4', 8) &&
+      isValidOptString(data, 'bankIfsc', 20) &&
+      data.bankVerified is bool &&
+      (!('tdsOverrideRatePercent' in data) || (data.tdsOverrideRatePercent is number && data.tdsOverrideRatePercent >= 0 && data.tdsOverrideRatePercent <= 30)) &&
+      isValidOptString(data, 'reviewNote', 300) &&
+      isValidOptString(data, 'reviewedByUid', 128) &&
+      isValidOptString(data, 'reviewedAt', 40) &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidUnilevelAgentNode(data) {
+      return data.keys().hasAll(['uid', 'agentCode', 'displayName', 'status', 'role', 'updatedAt']) &&
+      data.keys().hasOnly([
+        'uid', 'agentCode', 'displayName', 'sponsorUid', 'sponsorCode',
+        'sponsorName', 'status', 'role', 'joinedAtIso', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.agentCode is string && data.agentCode.size() >= 1 && data.agentCode.size() <= 32 &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+      isValidOptString(data, 'sponsorUid', 128) &&
+      isValidOptString(data, 'sponsorCode', 32) &&
+      isValidOptString(data, 'sponsorName', 120) &&
+      data.status in ['active', 'inactive'] &&
+      data.role in ['customer', 'agent', 'admin'] &&
+      isValidOptString(data, 'joinedAtIso', 40) &&
+      data.updatedAt == request.time;
+    }
+
     // ------------------------------------------------------------------
     // Collection Match Blocks (Exhaustive for Blueprint)
     // ------------------------------------------------------------------
@@ -425,13 +669,14 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && (
         settingId == 'public' ||
-        (settingId == 'program' && isSignedIn()) ||
+        ((settingId == 'program' || settingId == 'unilevel') && isSignedIn()) ||
         isAdmin()
       );
       allow list: if false;
       allow create, update: if isAdmin() && isValidId(settingId) && (
         (settingId == 'public' && isValidPublicProgramSettings(incoming())) ||
-        (settingId == 'program' && isValidProgramSettings(incoming()))
+        (settingId == 'program' && isValidProgramSettings(incoming())) ||
+        (settingId == 'unilevel' && isValidUnilevelSettings(incoming()))
       );
       allow delete: if false;
     }
@@ -658,6 +903,130 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) &&
         incoming().performedByUid == request.auth.uid;
       allow update: if false;
+      allow delete: if false;
+    }
+
+    // 5-Level Unilevel verified property revenue transactions (no deletes; immutable base amounts)
+    match /unilevel_transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (
+        isAdmin() || existing().sellingAgentUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().sellingAgentUid == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(txId) && isValidUnilevelTransaction(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(txId) && isValidUnilevelTransaction(incoming()) &&
+        incoming().transactionCode == existing().transactionCode &&
+        incoming().propertyValue == existing().propertyValue &&
+        incoming().eligibleRevenueCollected == existing().eligibleRevenueCollected &&
+        incoming().eligibleRevenuePaise == existing().eligibleRevenuePaise &&
+        incoming().sellingAgentUid == existing().sellingAgentUid &&
+        incoming().planVersion == existing().planVersion &&
+        incoming().totalAllocatedAmount == existing().totalAllocatedAmount &&
+        incoming().totalAllocatedPaise == existing().totalAllocatedPaise &&
+        incoming().commissionGenerated == existing().commissionGenerated &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // 5-Level Unilevel decimal-precision commission ledger (no deletes; strict immutability & transitions)
+    match /unilevel_commissions/{commissionId} {
+      allow get: if isValidId(commissionId) && isSignedIn() && (
+        isAdmin() || existing().beneficiaryUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().beneficiaryUid == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidId(commissionId) && isValidUnilevelCommission(incoming()) &&
+        incoming().createdAt == request.time &&
+        (
+          (incoming().isReversal == false && incoming().commissionAmount >= 0 && incoming().status == 'pending') ||
+          (incoming().isReversal == true && incoming().commissionAmount <= 0 && incoming().status == 'reversed')
+        );
+      allow update: if isAdmin() && isValidId(commissionId) && isValidUnilevelCommission(incoming()) &&
+        incoming().idempotencyKey == existing().idempotencyKey &&
+        incoming().transactionId == existing().transactionId &&
+        incoming().beneficiaryUid == existing().beneficiaryUid &&
+        incoming().sellingAgentUid == existing().sellingAgentUid &&
+        incoming().levelKey == existing().levelKey &&
+        incoming().level == existing().level &&
+        incoming().rateBps == existing().rateBps &&
+        incoming().ratePercent == existing().ratePercent &&
+        incoming().eligibleRevenuePaise == existing().eligibleRevenuePaise &&
+        incoming().commissionPaise == existing().commissionPaise &&
+        incoming().commissionAmount == existing().commissionAmount &&
+        incoming().isReversal == existing().isReversal &&
+        (!('reversedFromId' in existing()) || incoming().reversedFromId == existing().reversedFromId) &&
+        incoming().createdAt == existing().createdAt &&
+        isValidUnilevelStatusTransition(existing().status, incoming().status);
+      allow delete: if false;
+    }
+
+    // Immutable historical archive of Unilevel commission rate configurations (append-only)
+    match /unilevel_plan_versions/{versionId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(versionId) && isValidUnilevelPlanVersion(incoming()) &&
+        incoming().updatedByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Atomic bank UTR uniqueness locks (immutable once recorded)
+    match /unilevel_utrs/{utrKey} {
+      allow get: if isAdmin() && utrKey is string && utrKey.size() >= 4 && utrKey.size() <= 100;
+      allow list: if isAdmin();
+      allow create: if isAdmin() && utrKey is string && utrKey.size() >= 4 && utrKey.size() <= 100 &&
+        isValidUnilevelUtrLock(incoming()) &&
+        incoming().utrKey == utrKey &&
+        incoming().recordedByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Agent KYC and bank verification status (masked PAN/account last-4 only)
+    match /agent_compliance/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidAgentCompliance(incoming()) &&
+        incoming().uid == uid &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().kycStatus == 'pending_review' &&
+            incoming().bankVerified == false &&
+            !('tdsOverrideRatePercent' in incoming()) &&
+            !('reviewedByUid' in incoming()) &&
+            !('reviewedAt' in incoming())
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidAgentCompliance(incoming()) &&
+        incoming().uid == existing().uid &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().kycStatus == 'pending_review' &&
+            incoming().bankVerified == false &&
+            !('tdsOverrideRatePercent' in incoming()) &&
+            !('reviewedByUid' in incoming()) &&
+            !('reviewedAt' in incoming())
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Non-PII permanent sponsor hierarchy index (strictly scoped read; no PII stored)
+    match /unilevel_agents/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (
+        isAdmin() || existing().uid == request.auth.uid || existing().sponsorUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || existing().uid == request.auth.uid || existing().sponsorUid == request.auth.uid
+      );
+      allow create, update: if isAdmin() && isValidId(uid) && isValidUnilevelAgentNode(incoming()) &&
+        incoming().uid == uid;
       allow delete: if false;
     }
   }

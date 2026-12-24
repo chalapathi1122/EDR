@@ -207,16 +207,16 @@ export function AuthView({
             <div>
               <p className="text-xs font-semibold text-white">Verified Customer Onboarding</p>
               <p className="text-xs text-[#C8DAD6]/90 mt-0.5">
-                Track clear-title allotments and {totalPlanMonths}-month ({settings.coolingMonths} cooling + {settings.payoutMonths} monthly) 100% return schedules.
+                Track clear-title allotments, booking verification status, and existing signed agreements ({totalPlanMonths}-month historical plans preserved).
               </p>
             </div>
           </div>
           <div className="flex items-start gap-3">
             <Gift className="w-4 h-4 text-[#6EE7B7] shrink-0 mt-0.5" />
             <div>
-              <p className="text-xs font-semibold text-white">Instant {settings.referralL1Rate}% Referral Link</p>
+              <p className="text-xs font-semibold text-white">Permanent Member &amp; Partner Code</p>
               <p className="text-xs text-[#C8DAD6]/90 mt-0.5">
-                Every new member receives a personal referral code upon setup to share and earn.
+                Every new member receives a unique code. Active partner commissions run exclusively under the 5-Level Unilevel Plan on verified revenue.
               </p>
             </div>
           </div>

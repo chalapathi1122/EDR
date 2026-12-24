@@ -437,12 +437,274 @@
         "performedByEmail",
         "createdAt"
       ]
+    },
+    "UnilevelSettings": {
+      "title": "UnilevelSettings",
+      "description": "Configurable 5-Level Unilevel Agent Commission Plan settings (stored at /settings/unilevel).",
+      "type": "object",
+      "properties": {
+        "planName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "planActive": { "type": "boolean" },
+        "directAgentRate": { "type": "number" },
+        "level1Rate": { "type": "number" },
+        "level2Rate": { "type": "number" },
+        "level3Rate": { "type": "number" },
+        "level4Rate": { "type": "number" },
+        "level5Rate": { "type": "number" },
+        "rewardsReserveRate": { "type": "number" },
+        "tdsEnabled": { "type": "boolean" },
+        "tdsRatePercent": { "type": "number" },
+        "requireKycForPayout": { "type": "boolean" },
+        "version": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "planName",
+        "planActive",
+        "directAgentRate",
+        "level1Rate",
+        "level2Rate",
+        "level3Rate",
+        "level4Rate",
+        "level5Rate",
+        "rewardsReserveRate",
+        "version",
+        "updatedAt"
+      ]
+    },
+    "UnilevelPlanVersion": {
+      "title": "UnilevelPlanVersion",
+      "description": "Immutable historical snapshot of 5-Level Unilevel commission rates saved every time settings change.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "number" },
+        "planName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "planActive": { "type": "boolean" },
+        "directAgentRate": { "type": "number" },
+        "level1Rate": { "type": "number" },
+        "level2Rate": { "type": "number" },
+        "level3Rate": { "type": "number" },
+        "level4Rate": { "type": "number" },
+        "level5Rate": { "type": "number" },
+        "rewardsReserveRate": { "type": "number" },
+        "tdsEnabled": { "type": "boolean" },
+        "tdsRatePercent": { "type": "number" },
+        "requireKycForPayout": { "type": "boolean" },
+        "totalBps": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "version",
+        "planName",
+        "planActive",
+        "directAgentRate",
+        "level1Rate",
+        "level2Rate",
+        "level3Rate",
+        "level4Rate",
+        "level5Rate",
+        "rewardsReserveRate",
+        "totalBps",
+        "updatedByUid",
+        "createdAt"
+      ]
+    },
+    "UnilevelTransaction": {
+      "title": "UnilevelTransaction",
+      "description": "Verified completed property transaction storing actual eligible company commission revenue collected (never property value) as base for 5-level commissions.",
+      "type": "object",
+      "properties": {
+        "transactionCode": { "type": "string", "maxLength": 40 },
+        "sourcePurchaseId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "projectName": { "type": "string", "maxLength": 120 },
+        "plotLabel": { "type": "string", "maxLength": 160 },
+        "propertyValue": { "type": "number" },
+        "eligibleRevenueCollected": { "type": "number" },
+        "eligibleRevenuePaise": { "type": "string", "maxLength": 30 },
+        "refundedRevenueAmount": { "type": "number" },
+        "refundedRevenuePaise": { "type": "string", "maxLength": 30 },
+        "refundSequence": { "type": "number" },
+        "sellingAgentUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellingAgentCode": { "type": "string", "maxLength": 32 },
+        "sellingAgentName": { "type": "string", "maxLength": 120 },
+        "paymentReference": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "completed", "partially_refunded", "refunded", "cancelled"] },
+        "commissionGenerated": { "type": "boolean" },
+        "planVersion": { "type": "number" },
+        "totalAllocatedAmount": { "type": "number" },
+        "totalAllocatedPaise": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "reversalReason": { "type": "string", "maxLength": 300 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "reversedAt": { "type": "string", "maxLength": 40 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "transactionCode",
+        "customerName",
+        "projectName",
+        "plotLabel",
+        "propertyValue",
+        "eligibleRevenueCollected",
+        "eligibleRevenuePaise",
+        "sellingAgentUid",
+        "sellingAgentCode",
+        "sellingAgentName",
+        "paymentReference",
+        "status",
+        "commissionGenerated",
+        "planVersion",
+        "totalAllocatedAmount",
+        "totalAllocatedPaise",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UnilevelCommission": {
+      "title": "UnilevelCommission",
+      "description": "Decimal-precision 5-Level Unilevel commission ledger entry with deterministic idempotency key and immutable reversal support.",
+      "type": "object",
+      "properties": {
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "transactionCode": { "type": "string", "maxLength": 40 },
+        "beneficiaryUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryAgentCode": { "type": "string", "maxLength": 32 },
+        "beneficiaryName": { "type": "string", "maxLength": 120 },
+        "sellingAgentUid": { "type": "string", "maxLength": 128 },
+        "sellingAgentCode": { "type": "string", "maxLength": 32 },
+        "sellingAgentName": { "type": "string", "maxLength": 120 },
+        "projectName": { "type": "string", "maxLength": 120 },
+        "plotLabel": { "type": "string", "maxLength": 160 },
+        "levelKey": { "type": "string", "enum": ["direct", "L1", "L2", "L3", "L4", "L5", "rewards"] },
+        "level": { "type": "number" },
+        "levelLabel": { "type": "string", "maxLength": 80 },
+        "eligibleRevenuePaise": { "type": "string", "maxLength": 30 },
+        "eligibleRevenueAmount": { "type": "number" },
+        "rateBps": { "type": "number" },
+        "ratePercent": { "type": "number" },
+        "commissionPaise": { "type": "string", "maxLength": 30 },
+        "commissionAmount": { "type": "number" },
+        "planVersion": { "type": "number" },
+        "rateSnapshot": { "type": "object" },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "rejected", "reversed"] },
+        "isReversal": { "type": "boolean" },
+        "isPartialRefund": { "type": "boolean" },
+        "reversedFromId": { "type": "string", "maxLength": 128 },
+        "reversalReason": { "type": "string", "maxLength": 300 },
+        "recoveryStatus": { "type": "string", "enum": ["not_applicable", "recovery_due", "recovered"] },
+        "recoveryBalancePaise": { "type": "string", "maxLength": 30 },
+        "recoveryNote": { "type": "string", "maxLength": 300 },
+        "recoveredAt": { "type": "string", "maxLength": 40 },
+        "grossPaise": { "type": "string", "maxLength": 30 },
+        "tdsRateBps": { "type": "number" },
+        "tdsPaise": { "type": "string", "maxLength": 30 },
+        "netPayablePaise": { "type": "string", "maxLength": 30 },
+        "netPayableAmount": { "type": "number" },
+        "payoutBatchMonth": { "type": "string", "maxLength": 10 },
+        "utrReference": { "type": "string", "maxLength": 100 },
+        "approvedByUid": { "type": "string", "maxLength": 128 },
+        "approvedAt": { "type": "string", "maxLength": 40 },
+        "paidAt": { "type": "string", "maxLength": 40 },
+        "reversedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "idempotencyKey",
+        "transactionId",
+        "transactionCode",
+        "beneficiaryUid",
+        "beneficiaryAgentCode",
+        "beneficiaryName",
+        "sellingAgentUid",
+        "sellingAgentCode",
+        "sellingAgentName",
+        "projectName",
+        "plotLabel",
+        "levelKey",
+        "level",
+        "levelLabel",
+        "eligibleRevenuePaise",
+        "eligibleRevenueAmount",
+        "rateBps",
+        "ratePercent",
+        "commissionPaise",
+        "commissionAmount",
+        "status",
+        "isReversal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UnilevelAgentNode": {
+      "title": "UnilevelAgentNode",
+      "description": "Non-PII sponsor genealogy index node storing permanent sponsor pointers for unlimited-width single-leg trees.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentCode": { "type": "string", "maxLength": 32 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sponsorUid": { "type": "string", "maxLength": 128 },
+        "sponsorCode": { "type": "string", "maxLength": 32 },
+        "sponsorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "role": { "type": "string", "enum": ["customer", "agent", "admin"] },
+        "joinedAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "agentCode", "displayName", "status", "role", "updatedAt"]
+    },
+    "UnilevelUtrLock": {
+      "title": "UnilevelUtrLock",
+      "description": "Immutable uniqueness lock document preventing reuse of bank UTR numbers across commission payouts.",
+      "type": "object",
+      "properties": {
+        "utrKey": { "type": "string", "maxLength": 100 },
+        "utrDisplay": { "type": "string", "maxLength": 100 },
+        "commissionId": { "type": "string", "maxLength": 128 },
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "beneficiaryUid": { "type": "string", "maxLength": 128 },
+        "netPayablePaise": { "type": "string", "maxLength": 30 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["utrKey", "utrDisplay", "commissionId", "transactionId", "beneficiaryUid", "netPayablePaise", "recordedByUid", "createdAt"]
+    },
+    "AgentCompliance": {
+      "title": "AgentCompliance",
+      "description": "Agent KYC and bank verification status storing masked PAN and account last-4 only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "agentCode": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "panMasked": { "type": "string", "maxLength": 20 },
+        "panLast4": { "type": "string", "maxLength": 4 },
+        "kycStatus": { "type": "string", "enum": ["not_submitted", "pending_review", "verified", "rejected"] },
+        "bankAccountName": { "type": "string", "maxLength": 120 },
+        "bankAccountLast4": { "type": "string", "maxLength": 8 },
+        "bankIfsc": { "type": "string", "maxLength": 20 },
+        "bankVerified": { "type": "boolean" },
+        "tdsOverrideRatePercent": { "type": "number" },
+        "reviewNote": { "type": "string", "maxLength": 300 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "agentCode", "fullName", "kycStatus", "bankVerified", "updatedAt"]
     }
   },
   "firestore": {
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/ProgramSettings" },
-      "description": "Split program configuration: /settings/public (non-sensitive public read) and /settings/program (signed-in read, admin write)."
+      "description": "Split program configuration: /settings/public, /settings/program, and /settings/unilevel."
     },
     "/site_content/{docId}": {
       "schema": { "$ref": "#/entities/SiteContent" },
@@ -474,11 +736,35 @@
     },
     "/commissions/{commissionId}": {
       "schema": { "$ref": "#/entities/Commission" },
-      "description": "Agent commission tracking and disbursement records."
+      "description": "Legacy/historical agent commission tracking and disbursement records (preserved intact)."
     },
     "/referrals/{referralId}": {
       "schema": { "$ref": "#/entities/ReferralReward" },
-      "description": "Two-tier referral reward tracking and disbursement records."
+      "description": "Legacy/historical two-tier referral reward tracking records (preserved intact)."
+    },
+    "/unilevel_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/UnilevelTransaction" },
+      "description": "Verified completed property transaction eligible revenue records for the 5-Level Unilevel Plan."
+    },
+    "/unilevel_commissions/{commissionId}": {
+      "schema": { "$ref": "#/entities/UnilevelCommission" },
+      "description": "5-Level Unilevel decimal-precision commission ledger with idempotent keys and reversals."
+    },
+    "/unilevel_agents/{uid}": {
+      "schema": { "$ref": "#/entities/UnilevelAgentNode" },
+      "description": "Non-PII sponsor hierarchy index for dynamic unlimited-width sponsor genealogy views."
+    },
+    "/unilevel_plan_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/UnilevelPlanVersion" },
+      "description": "Append-only immutable history of Unilevel commission rate configurations."
+    },
+    "/unilevel_utrs/{utrKey}": {
+      "schema": { "$ref": "#/entities/UnilevelUtrLock" },
+      "description": "Immutable uniqueness locks preventing duplicate bank UTR usage on payouts."
+    },
+    "/agent_compliance/{uid}": {
+      "schema": { "$ref": "#/entities/AgentCompliance" },
+      "description": "Masked agent KYC and bank verification records for payout gating and TDS handling."
     },
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },

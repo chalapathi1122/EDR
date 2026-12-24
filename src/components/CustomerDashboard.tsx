@@ -211,7 +211,7 @@ export function CustomerDashboard({
     { id: 'plots', label: 'Browse Plots', group: 'Portfolio', icon: <Home className="w-4 h-4" /> },
     { id: 'purchases', label: 'My Purchases', group: 'Portfolio', icon: <CalendarClock className="w-4 h-4" /> },
     { id: 'transactions', label: 'Transactions', group: 'Ledger & Rewards', icon: <Receipt className="w-4 h-4" /> },
-    { id: 'referrals', label: 'Referrals (2%)', group: 'Ledger & Rewards', icon: <Share2 className="w-4 h-4" /> },
+    { id: 'referrals', label: 'Referral Archive', group: 'Ledger & Rewards', icon: <Share2 className="w-4 h-4" /> },
     { id: 'profile', label: 'Bank & Profile', group: 'Account', icon: <Settings className="w-4 h-4" /> },
   ];
 
@@ -308,7 +308,7 @@ export function CustomerDashboard({
                   </p>
                   <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white">Welcome, {profile.fullName}</h1>
                   <p className="text-xs text-[#CFE0DC] mt-1.5">
-                    {profile.email} · Track your plots, {settings.coolingMonths + settings.payoutMonths}-month cashback schedule, transactions, and {settings.referralL1Rate}% referral rewards.
+                    {profile.email} · Track your plots, signed agreements, verified transactions, and historical referral records.
                   </p>
                 </div>
               </div>
@@ -344,7 +344,7 @@ export function CustomerDashboard({
               <div className="edr-surface rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border border-[#CBD5E1]">
                 <div>
                   <p className="text-xs text-[#0D6B57] font-semibold mb-1">
-                    Earn {settings.referralL1Rate}% L1 · {settings.referralL2Rate}% L2 Referral Rewards
+                    Personal Invite Link (Legacy 1%/2% Referral Bonuses Retired)
                   </p>
                   <p className="font-mono-num text-sm text-[#0F1D1B] break-all">{referralUrl}</p>
                 </div>
@@ -675,9 +675,9 @@ export function CustomerDashboard({
           ) : tab === 'referrals' ? (
             <div className="space-y-6">
               <div>
-                <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Referral Network &amp; Rewards</h2>
+                <h2 className="font-display text-2xl font-semibold text-[#111C1A]">Invite Code &amp; Historical Referral Archive</h2>
                 <p className="text-xs text-[#4A5754] mt-1">
-                  Share your code to earn {settings.referralL1Rate}% on direct approved purchases (L1) and {settings.referralL2Rate}% on indirect purchases (L2).
+                  Legacy customer referral bonuses are archived read-only; previously approved records remain preserved below. Active partner commissions run exclusively under the 5-Level Unilevel Plan.
                 </p>
               </div>
               <div className="grid md:grid-cols-3 gap-5">
@@ -733,7 +733,7 @@ export function CustomerDashboard({
                     </p>
                   </div>
                   <p className="text-[11px] text-[#51615D] mt-4">
-                    {referrals.length} reward {referrals.length === 1 ? 'record' : 'records'} · L1 {settings.referralL1Rate}% / L2 {settings.referralL2Rate}%
+                    {referrals.length} historical {referrals.length === 1 ? 'record' : 'records'} · Read-only archive
                   </p>
                 </div>
               </div>

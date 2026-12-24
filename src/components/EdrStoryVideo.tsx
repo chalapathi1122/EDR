@@ -63,14 +63,14 @@ const SCENES: VideoScene[] = [
   },
   {
     id: 'cashback',
-    tag: '03 · Optional Plot Offer',
-    title: 'Optional 100% Return Plan on Select Plots',
+    tag: '03 · Historical Program (Gated)',
+    title: 'Optional Schemes Subject to Legal Review',
     subtitle:
-      'Alongside regular plot sales and constructions, select eligible purchases offer 24 monthly payouts after 1 cooling month.',
-    metric: '1 + 24',
-    metricLabel: 'Optional Schedule',
+      'Legacy return schedules are paused for new bookings pending specialist legal approval. Existing signed agreements remain honored.',
+    metric: '5-Lvl',
+    metricLabel: 'Active Unilevel Plan',
     narration:
-      'One of our optional concepts for select eligible plots offers a 100 percent monthly cashback schedule over 24 payouts after a single cooling month.',
+      'All active agent compensation runs on the transparent 5-Level Unilevel Plan, while optional historical return schedules remain paused for new bookings pending formal legal approval.',
     image: ESTATE_IMAGES.clubhouse_lifestyle,
     accent: 'from-[#B88A2E] to-[#DFB457]',
     ctaLabel: 'Open Calculator',

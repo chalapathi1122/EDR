@@ -395,21 +395,21 @@ export function ReturnCalculator({ settings, onStartBooking }: ReturnCalculatorP
                 </div>
               </div>
 
-              {/* Friendly 2% Referral Bonus Highlight */}
+              {/* Legal Gate & Legacy Referral Retirement Notice */}
               <div className="rounded-xl bg-[#272318] border border-[#C99B3B]/45 p-4 flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <Gift className="w-4 h-4 text-[#E5C16E] shrink-0 mt-0.5" />
                   <div>
                     <p className="text-xs font-bold text-[#F3D896]">
-                      {settings.referralL1Rate}% Referral Bonus
+                      Illustrative Schedule · Pending Legal Approval
                     </p>
                     <p className="text-[11px] text-[#D8C59A] mt-0.5">
-                      Open to anyone who refers this buyer
+                      New live cashback enrollments are disabled pending regulatory approval. Existing signed historical agreements remain honored.
                     </p>
                   </div>
                 </div>
-                <p className="font-mono-num text-lg font-bold text-[#F3D896] shrink-0">
-                  {formatINR(breakdown.referralBonus2Pct, true)}
+                <p className="font-mono-num text-xs font-bold text-[#F3D896] shrink-0">
+                  Illustrative
                 </p>
               </div>
             </div>

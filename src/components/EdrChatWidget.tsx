@@ -118,7 +118,7 @@ export function EdrChatWidget() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white truncate">EDR Property Assistant</p>
-                <p className="text-[11px] text-[#CFE0DC] truncate">Plots · 100% Return · Referrals</p>
+                <p className="text-[11px] text-[#CFE0DC] truncate">Plots · 5-Level Unilevel · Legal Docs</p>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">

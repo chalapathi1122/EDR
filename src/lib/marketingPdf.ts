@@ -572,7 +572,7 @@ export async function generateMarketingBrochurePdf(opts: MarketingPdfOptions): P
     doc.text('MONTHLY PAYOUT', 75, ry + 6.2);
     doc.text('FINAL MONTH', 110, ry + 6.2);
     doc.text(`TOTAL BACK (${opts.settings.totalReturnPercent}%)`, 139, ry + 6.2);
-    doc.text(`${opts.settings.referralL1Rate}% REFERRAL`, 172, ry + 6.2);
+    doc.text('STATUS', 172, ry + 6.2);
     ry += 9.5;
 
     rows.forEach((amt, idx) => {
@@ -613,7 +613,7 @@ export async function generateMarketingBrochurePdf(opts: MarketingPdfOptions): P
 
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(...COLORS.goldDark);
-      doc.text(pdfInr(b.referralBonus2Pct), 172, ry + 6.7);
+      doc.text('Illustrative', 172, ry + 6.7);
 
       ry += 10.5;
     });
@@ -630,10 +630,10 @@ export async function generateMarketingBrochurePdf(opts: MarketingPdfOptions): P
     doc.text('Quick Answers for Customers', 19, ry + 8);
 
     const faqs = [
-      `• When do payouts start? After ${opts.settings.coolingMonths} cooling month from admin payment verification, payouts run monthly for ${opts.settings.payoutMonths} consecutive months.`,
-      `• How do referrals work? Every registered customer & agent gets a Referral Code. Direct referrals earn ${opts.settings.referralL1Rate}% (Level 1) and indirect referrals earn ${opts.settings.referralL2Rate}% (Level 2) on approved plot purchases.`,
+      `• Cashback / return schedules: New live cashback/return sign-ups are currently disabled pending legal and regulatory approval. Figures above are illustrative only; previously signed historical agreements remain honored.`,
+      `• Partner agent program: Active partner commissions follow the approved 5-Level Unilevel Plan calculated exclusively on verified eligible collected company revenue (never total property value or recruitment).`,
       `• Can we inspect documents before paying? Yes. Link deeds, 30-year EC, and layout sanction copies are shared openly during every site visit or video tour.`,
-      `• Disclaimer: Return plan figures illustrate the current limited-period promotional offer subject to approved booking terms and written agreement signed with ${company}.`,
+      `• Disclaimer: All figures are subject to written agreement signed with ${company}. Legacy Silver/Gold/Platinum tiers and legacy 1%/2% referral bonuses are retired.`,
     ];
     let fy = ry + 15;
     doc.setFont('helvetica', 'normal');
@@ -729,12 +729,12 @@ export async function generateMarketingBrochurePdf(opts: MarketingPdfOptions): P
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(...COLORS.navy);
-    doc.text('Current Agent Commission Tiers (Configured Live in Admin Settings)', 14, ay);
+    doc.text('Active 5-Level Unilevel Plan (% of Verified Eligible Collected Company Revenue Only)', 14, ay);
     ay += 4;
     const tiers = [
-      { label: 'SILVER PARTNER', rate: `${opts.settings.silverCommissionRate}%`, sub: 'Entry (Rs. 0 - Rs. 10 L)' },
-      { label: 'GOLD PARTNER', rate: `${opts.settings.goldCommissionRate}%`, sub: 'Rs. 10 L+ Verified Sales' },
-      { label: 'PLATINUM PARTNER', rate: `${opts.settings.platinumCommissionRate}%`, sub: 'Rs. 35 L+ Verified Sales' },
+      { label: 'DIRECT + L1', rate: '4.00% + 1.50%', sub: 'Direct Selling Agent + Level 1' },
+      { label: 'LEVEL 2 – LEVEL 5', rate: '1% · 0.75% · 0.5% · 0.25%', sub: 'Upline Sponsor Chain (Max 5)' },
+      { label: 'REWARDS RESERVE', rate: '2.00%', sub: 'Total Allocation Cap: 10.00%' },
     ];
     const tw = (pw - 28 - 6) / 3;
     tiers.forEach((t, i) => {

@@ -679,9 +679,9 @@ export function LandingPage({
             <a href="#calculator" className="block h-full edr-card-zoom rounded-2xl">
               <Tilt3DCard maxTilt={6} className="rounded-2xl h-full">
                 <div className="edr-bevel-card rounded-2xl p-6 h-full">
-                  <p className="text-xs font-medium text-[#51615D]">Select Plot Offer</p>
-                  <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">1+24 mo</p>
-                  <p className="text-xs text-[#51615D] mt-1.5">Optional 100% return plan &amp; {settings.referralL1Rate}% referral</p>
+                  <p className="text-xs font-medium text-[#51615D]">Verified Layouts</p>
+                  <p className="font-mono-num text-2xl xl:text-3xl font-bold text-[#0F1D1B] mt-2">740 plots</p>
+                  <p className="text-xs text-[#51615D] mt-1.5">Clear-title plots · Direct allotments</p>
                 </div>
               </Tilt3DCard>
             </a>
@@ -1268,17 +1268,16 @@ export function LandingPage({
             <div className="absolute -bottom-24 left-12 w-72 h-72 rounded-full bg-[#14B88A]/18 blur-3xl edr-aurora pointer-events-none" />
             <div className="relative lg:col-span-8">
               <p className="text-xs font-semibold tracking-[0.14em] uppercase text-[#E8C675] mb-3">
-                Referral Cashback · Open to Everyone
+                Authorized Partner Program · 5-Level Unilevel Plan
               </p>
               <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.95rem] font-bold tracking-tight text-white mb-4">
-                Share EDR GROUPS PVT LTD. Earn{' '}
-                <span className="edr-gold-text-live">{settings.referralL1Rate}%</span> on every qualifying purchase.
+                Partner with EDR GROUPS PVT LTD on a{' '}
+                <span className="edr-gold-text-live">verified-revenue</span> structure.
               </h2>
               <p className="text-sm sm:text-base text-[#D3E0DD] leading-relaxed max-w-2xl">
-                Anyone can refer—friends, family, or existing buyers. Create a free account to unlock your
-                personal referral link and earn a direct{' '}
-                <strong className="text-[#F0D284]">{settings.referralL1Rate}%</strong> reward straight to
-                your bank account or UPI when a referred purchase is approved.
+                Commissions apply exclusively to verified eligible collected company revenue from completed
+                property transactions — never on sign-ups, recruitment, or total property value. Legacy
+                referral percentages are retired and preserved read-only.
               </p>
             </div>
             <div className="relative lg:col-span-4">
@@ -1286,9 +1285,9 @@ export function LandingPage({
                 <div className="edr-glass-3d rounded-2xl p-6 space-y-4">
                   <div>
                     <p className="font-mono-num text-5xl font-bold text-[#F0D284]">
-                      {settings.referralL1Rate}%
+                      5-Level
                     </p>
-                    <p className="text-xs text-[#D3E0DD] mt-1">Direct reward · Example: ₹20,000 on ₹10 L</p>
+                    <p className="text-xs text-[#D3E0DD] mt-1">Unlimited width · Permanent sponsor chain</p>
                   </div>
                   <button
                     type="button"
@@ -1777,7 +1776,7 @@ export function LandingPage({
                 Create Free Account
               </button>
               <a href="#referral" className="block text-[#9FB0C2] hover:text-[#E8C675] transition-colors">
-                {settings.referralL1Rate}% Referral Program
+                5-Level Partner Program
               </a>
               <a
                 href="#contact"

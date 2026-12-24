@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ------------------------------------------------------------------
+    // Target Production Ruleset (Server-Write-Only Financial Collections)
+    // Deploy ONLY after upgrading to a user-owned GCP project and turning
+    // FIREBASE_ADMIN_ENABLED=true on the trusted Express backend.
+    // All financial writes run exclusively via Firebase Admin SDK.
+    // ------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email.lower() in [
+          'venkatachalapathi1111@gmail.com'
+        ];
+    }
+
+    function isChecker() {
+      return isSignedIn() && request.auth.token.role == 'checker';
+    }
+
+    function isPrivileged() {
+      return isAdmin() || isChecker();
+    }
+
+    // Active plan config: read-only to authenticated users; backend-only writes
+    match /settings/unilevel {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // Immutable plan rate version history: privileged read; backend-only writes
+    match /unilevel_plan_versions/{versionId} {
+      allow read: if isPrivileged();
+      allow create, update, delete: if false;
+    }
+
+    // Non-PII sponsor index: agent sees self or own direct downline; backend-only writes
+    match /unilevel_agents/{uid} {
+      allow read: if isPrivileged() || isOwner(uid) ||
+        (isSignedIn() && resource.data.sponsorUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Verified revenue transactions: selling agent sees own only; backend-only writes
+    match /unilevel_transactions/{txId} {
+      allow read: if isPrivileged() ||
+        (isSignedIn() && resource.data.sellingAgentUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Commission ledger: beneficiary sees own non-reserve rows only; backend-only writes
+    match /unilevel_commissions/{commId} {
+      allow read: if isPrivileged() ||
+        (isSignedIn() &&
+          resource.data.beneficiaryUid == request.auth.uid &&
+          resource.data.levelKey != 'rewards');
+      allow create, update, delete: if false;
+    }
+
+    // Atomic UTR uniqueness locks: completely locked from client SDK
+    match /unilevel_utrs/{utrKey} {
+      allow read: if isPrivileged();
+      allow create, update, delete: if false;
+    }
+
+    // Masked KYC & bank compliance: owner reads own; backend-only writes
+    match /agent_compliance/{uid} {
+      allow read: if isPrivileged() || isOwner(uid);
+      allow create, update, delete: if false;
+    }
+
+    // Maker-checker approval queue: privileged read; backend-only writes
+    match /maker_checker_requests/{requestId} {
+      allow read: if isPrivileged();
+      allow create, update, delete: if false;
+    }
+
+    // Immutable audit logs: privileged read only; backend-only append
+    match /audit_logs/{logId} {
+      allow read: if isPrivileged();
+      allow create, update, delete: if false;
+    }
+
+    // Legacy user profiles: owner reads own; cannot escalate role, sponsor, status, or commission rate
+    match /users/{uid} {
+      allow read: if isPrivileged() || isOwner(uid);
+      allow create: if isOwner(uid) &&
+        request.resource.data.role == 'customer' &&
+        request.resource.data.status == 'active' &&
+        !('referredByUid' in request.resource.data);
+      allow update: if isOwner(uid) &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.referredByUid == resource.data.referredByUid &&
+        request.resource.data.commissionRate == resource.data.commissionRate;
+      allow delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

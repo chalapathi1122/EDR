@@ -5,6 +5,11 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { loadUnilevelServerConfig } from './server/unilevel/config.ts';
+import { createFirebaseTokenVerifier } from './server/unilevel/auth.ts';
+import { createUnilevelStore } from './server/unilevel/store.ts';
+import { UnilevelBackendService } from './server/unilevel/service.ts';
+import { createUnilevelRouter } from './server/unilevel/router.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -97,13 +102,14 @@ Verified company facts you may share:
   5. EDR Golden Banyan — Chandragiri Heritage Highway, Tirupathi (DTCP Final, 26 acres, 96 villa plots, ₹1,400–₹1,850/sq.ft).
   6. EDR Crestwood Greens — Sri City–Naidupeta Belt, AP (RERA Registered, 62 acres, 200 mega plots across 4 blocks, ₹950–₹1,350/sq.ft).
 - Plot availability & transparency: Every layout clearly marks plots as Available (Open to Book), Reserved (On Hold), or Sold (Allotted), and shows 4-side foot measurements (North, South, East, West) including Standard, Corner Splay (2-road), and Cross / Odd-Bit shapes. Signed-in customers can download a printable A4 Marketing Brochure PDF right from their portal.
-- Limited-time cashback / full-return program: Minimum ₹10,000 up to ₹10 Crore. Standard structure: 1-month cooling period followed by 24 equal monthly payouts returning 100% of the purchase amount (monthly payout = purchase amount / 24, rounded to paise with the final month balancing exact 100%).
-- Referral program (open to every member): Direct referrals (Level 1) earn 2% on approved purchases; every signed-up customer automatically receives a personal referral code and WhatsApp invite link.
-- Accounts & Roles: Everyone signs in cleanly with Google and starts as a Customer account. Partner/Agent roles are reviewed and assigned directly by an Administrator.
+- Return/Cashback & Investment Programs: Live cashback and monthly return programs are currently disabled for new sign-ups pending legal and regulatory approval. Only previously signed historical customer agreements continue to be honored as documented in each customer's portal.
+- Partner Agent Program: Operates exclusively on the approved 5-Level Unilevel Plan, where commissions are earned strictly on verified eligible collected company revenue from completed property transactions (never on sign-ups, recruitment, or total property value). Legacy Silver/Gold/Platinum tiers and legacy 2% referral bonuses are retired and archived read-only.
+- Accounts & Roles: Everyone signs in cleanly with Google and starts as a Customer account. Authorized Partner Agent accounts are verified and onboarded by an Administrator.
 - Site visits & documentation: Free family & NRI guided site visits and video tours; 30-year EC and statutory sanction records available for review before booking.
 
 Strict privacy & accuracy rules:
-- NEVER disclose internal agent commission tier percentages, internal agent gift/trip/car/house reward budgets, company bank account numbers, IFSC codes, or UPI IDs. If asked about bank transfer details, tell the user to sign in and view payment instructions inside their Customer Dashboard during booking.
+- NEVER disclose internal commission rate tables, internal reward reserve budgets, company bank account numbers, IFSC codes, or UPI IDs. If asked about bank transfer details, tell the user to sign in and view payment instructions inside their Customer Dashboard during booking.
+- NEVER promote retired Silver/Gold/Platinum percentages, legacy 1%/2% referral bonuses, recruitment income, or live cashback guarantees.
 - NEVER guarantee future real estate appreciation rates or invent legal approval numbers not listed above.
 - For plot reservations, document verification, or selling property, direct the user to the Sign In portal, the on-page inquiry form, or +91 91602 32405.`;
 
@@ -185,6 +191,13 @@ async function startServer() {
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
   });
+
+  // Trusted 5-Level Unilevel backend API (safety lock REAL_MONEY_ENABLED defaults to false)
+  const unilevelConfig = loadUnilevelServerConfig();
+  const unilevelStore = createUnilevelStore(unilevelConfig);
+  const unilevelService = new UnilevelBackendService(unilevelStore, unilevelConfig);
+  const unilevelVerifier = createFirebaseTokenVerifier(unilevelConfig);
+  app.use('/api/unilevel', createUnilevelRouter(unilevelService, unilevelConfig, unilevelVerifier));
 
   app.post(
     '/api/upload',
